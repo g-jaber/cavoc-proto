@@ -33,9 +33,9 @@
   lwt
   yojson))
 
-(executable
- (name explore_cli)
- (public_name cavoc-explore_cli)
+(executables
+ (names explore_cli explore_automated)
+ (public_names cavoc-explore_cli -)
  (package cavoc)
  (libraries
   refml
