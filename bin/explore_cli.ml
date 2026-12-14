@@ -25,11 +25,20 @@ let generate_tree = ref false
 let is_mode = ref Explore
 let is_compare = ref false
 let is_compose = ref false
+(* None: interactive mode; Some n: automated mode with n random steps *)
+let steps : int option ref = ref None
 
 let speclist =
   [
     ("-debug", Arg.Set Util.Debug.debug_mode, "Debug mode");
     ("-generate-tree", Arg.Set generate_tree, "Generate the normal-form tree");
+    ( "-steps",
+      Arg.Int
+        (fun n ->
+          if n < 0 then
+            Util.Error.fail_error "Error: -steps expects a non-negative integer."
+          else steps := Some n),
+      "Run automatically for N steps, playing random moves (no user input)." );
     ("-compare", Arg.Set is_compare, "Compare the two modules or programs");
     ( "-compose",
       Arg.Set is_compose,
@@ -55,6 +64,7 @@ let speclist =
 let usage_msg =
   "Usage: explore filename.ml filename.mli [options]\n\
   \       explore -compare first.ml second.ml shared.mli [options]\n\
+  \       explore filename.ml filename.mli -steps N [options]\n\
   \       explore -compose module.ml module.mli client.ml client.mli [options]"
 
 let generate_kind_lts () =
@@ -136,7 +146,6 @@ let run_interaction (type a)
      f is of type `(unit -> unit) -> string -> unit` and gets passed
      a function that can be used to ask the question again, and the
      line that has just been read *)
-      Random.self_init (); (*initialisation du générateur *)
   let rec ask rangestr f =
     Printf.printf "(%s/exit) %!" rangestr;
     match String.trim (read_line ()) with
@@ -153,59 +162,62 @@ let run_interaction (type a)
     | line ->
         let askagain = fun () -> ask_or_quit rangestr f in
         f askagain line in
+  (* Last list of moves shown, used by the automated mode to display the
+     text of the move it picked. *)
+    (* Last list of moves shown, used by the automated mode to display the
+     text of the move it picked. *)
+  let last_moves : string list ref = ref [] in
+  (* Moves played so far, most recent first. *)
+  let trace : string list ref = ref [] in
+  (* Last configuration shown by the LTS. *)
+  let last_conf : Yojson.Safe.t option ref = ref None in
+  (* Player of the last move shown. *)
+  let last_player : Lts.Interactive_build.player option ref = ref None in
+  (* Why the interaction loop stopped. *)
+  let outcome_ref : Lts.Interactive_build.outcome option ref = ref None in
+  let string_of_yojson_move (v : Yojson.Safe.t) =
+    match v with
+    | `Assoc fields -> (
+        match List.assoc_opt "string" fields with
+        | Some (`String str) -> str
+        | _ ->
+            failwith
+              "The yojson encoding of the move does not have a string field. \
+               Please report.")
+    | _ ->
+        failwith
+          "The yojson encoding of the move is not an Assoc. Please report."
+  in
   let show_move player move =
     let tag =
       match player with
       | Lts.Interactive_build.Proponent -> "P: "
       | Lts.Interactive_build.Opponent -> "O: " in
+    trace := (tag ^ move) :: !trace;
+    last_player := Some player;
     print_endline (tag ^ move) in
   let show_conf conf_json =
-    print_endline "Do you want to print the Proponent configuration?";
-    let aux askagain = function
-      | "yes" -> print_endline @@ Yojson.Safe.pretty_to_string conf_json
-      | "no" -> ()
-      | _ -> askagain () in
-    ask "yes/no" aux in
+    last_conf := Some conf_json;
+    match !steps with
+    | Some _ -> () (* automated: no question to the user *)
+    | None ->
+        print_endline "Do you want to print the Proponent configuration?";
+        let aux askagain = function
+          | "yes" -> print_endline @@ Yojson.Safe.pretty_to_string conf_json
+          | "no" -> ()
+          | _ -> askagain () in
+        ask "yes/no" aux in
   let show_moves_list results_list =
-    let string_of_yojson_move (v : Yojson.Safe.t) =
-      match v with
-      | `Assoc fields -> (
-          match List.assoc_opt "string" fields with
-          | Some (`String str) -> str
-          | _ ->
-              failwith
-                "The yojson encoding of the move does not have a string field. \
-                 Please report.")
-      | _ ->
-          failwith
-            "The yojson encoding of the move is not an Assoc. Please report."
-    in
+    let moves = List.map string_of_yojson_move results_list in
+    last_moves := moves;
     print_endline "The possible moves are:";
-    List.iter print_endline
-      (List.mapi
-         (fun i m -> string_of_int (i + 1) ^ ": " ^ string_of_yojson_move m)
-         results_list) in
-  let get_move n =
+    List.iteri
+      (fun i m -> print_endline (string_of_int (i + 1) ^ ": " ^ m))
+      moves in
+  (* Interactive mode: the user chooses the move. *)
+  let get_move_interactive n =
     let n = n + 1 in
-    (* Étape 1 : continuer ou s'arrêter ? *)
-    print_endline "Do you want to continue?";
-    let continue_aux askagain line =
-      match String.lowercase_ascii line with
-      | "yes" | "y" -> Some true
-      | "no" | "n" -> Some false
-      | _ -> askagain () in
-    match ask_or_quit "yes/no" continue_aux with
-    | None 
-    | Some false ->
-        (* "exit", Ctrl+D ou "no" : on arrête *)
-        IBuild.UserMonad.return Lts.Interactive_build.Quit
-    | Some true ->
-     (* Étape 2 : tirage au hasard d'un indice entre 0 et n-1 *)
-      let i = Random.int n in
-      Printf.printf "Random move chosen: %d\n%!" (i + 1);
-      IBuild.UserMonad.return (Lts.Interactive_build.Chose i) in
-
-    (*print_endline
+    print_endline
       ("Choose an integer between 1 and " ^ string_of_int n
      ^ " to decide what to do, or type 'exit' to stop.");
     let aux askagain line =
@@ -221,12 +233,75 @@ let run_interaction (type a)
     IBuild.UserMonad.return
       (match ask_or_quit (Printf.sprintf "1..%d" n) aux with
       | None -> Lts.Interactive_build.Quit
-      | Some i -> Lts.Interactive_build.Chose i) in*)
-
-  let _result =
-    IBuild.interactive_build ~show_move ~show_conf ~show_moves_list ~get_move
-      init_conf in
-  ()
+      | Some i -> Lts.Interactive_build.Chose i) in
+  (* Automated mode: a random move is played at each step, until [total]
+     steps have been done. *)
+  let get_move_automated total =
+    Random.self_init ();
+    let remaining = ref total in
+    fun n ->
+      let n = n + 1 in
+      if !remaining <= 0 || n <= 0 then begin
+        print_endline "Done: no more steps.";
+        IBuild.UserMonad.return Lts.Interactive_build.Quit
+      end
+      else begin
+        decr remaining;
+        let i = Random.int n in
+        let text =
+          match List.nth_opt !last_moves i with
+          | Some m -> ": " ^ m
+          | None -> "" in
+        Printf.printf "Step %d/%d, random move chosen: %d%s\n%!"
+          (total - !remaining) total (i + 1) text;
+        IBuild.UserMonad.return (Lts.Interactive_build.Chose i)
+      end in
+  let get_move =
+    match !steps with
+    | None -> get_move_interactive
+    | Some total -> get_move_automated total in
+  let exn_outcome =
+    try
+      let open IBuild.UserMonad in
+      ignore
+        (let* o =
+           IBuild.interactive_build ~show_move ~show_conf ~show_moves_list
+             ~get_move init_conf in
+         outcome_ref := Some o;
+         return ());
+      None
+    with e -> Some e in
+  let print_trace () =
+    List.iteri
+      (fun i m -> Printf.printf "%3d. %s\n" (i + 1) m)
+      (List.rev !trace) in
+  let opponent_last = !last_player = Some Lts.Interactive_build.Opponent in
+  let bug =
+    Option.is_some exn_outcome
+    || (!outcome_ref = Some Lts.Interactive_build.Prop_stopped && opponent_last)
+  in
+  print_endline "\n=== Exploration report ===";
+  (match (exn_outcome, !outcome_ref) with
+  | (Some e, _) ->
+      Printf.printf "BUG DETECTED: uncaught exception %s\n"
+        (Printexc.to_string e)
+  | (None, Some Lts.Interactive_build.Prop_stopped) when opponent_last ->
+      print_endline
+        "BUG DETECTED: Proponent stopped right after an Opponent move.";
+      (match !trace with
+      | last :: _ -> Printf.printf "Triggered by: %s\n" last
+      | [] -> ())
+  | (None, Some o) ->
+      Printf.printf "No bug detected. Stop reason: %s\n"
+        (Lts.Interactive_build.string_of_outcome o)
+  | (None, None) -> print_endline "No bug detected (no outcome returned).");
+  (match !last_conf with
+  | Some c when bug ->
+      print_endline "Last configuration:";
+      print_endline (Yojson.Safe.pretty_to_string c)
+  | _ -> ());
+  print_endline "Sequence of moves:";
+  print_trace ()
 
 let open_lexbuf filename =
   let inBuffer = open_in filename in
