@@ -11,13 +11,14 @@ module LocCtx : Lang.Typectx.TYPECTX
 
 type disclosed_locs = (Names.LocNames.name, Syntax.loc) Util.Pmap.pmap
 
-(* loc_ctx and disclosed_locs give each disclosed location its name and its
-   type; evaluation never reads them. *)
+(* loc_ctx, disclosed_locs and disclosed_cons_ctx contain the locations and the
+   constructors that have been disclosed to Opponent *)
 type store =
   { valenv : Syntax.val_env
   ; heap : Heap.heap
   ; symbolic_ctx : Symbolic.branch
   ; cons_ctx : Type_ctx.cons_ctx
+  ; disclosed_cons_ctx : Type_ctx.cons_ctx
   ; loc_ctx : LocCtx.t
   ; disclosed_locs : disclosed_locs
   } [@@deriving to_yojson]
@@ -54,7 +55,7 @@ module Storectx : Lang.Typectx.TYPECTX
 val infer_type_store : store -> Storectx.t
 val loc_ctx : Storectx.t -> LocCtx.t
 val embed_loc_typ : Types.typ -> Types.typ
-val disclose_heap : store -> store
+val disclose_all : store -> store
 val update_store : store -> store -> store
 val without_heap : Storectx.t -> store -> store
 val is_equiv_store : store -> store -> bool

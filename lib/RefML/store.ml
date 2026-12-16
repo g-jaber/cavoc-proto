@@ -33,6 +33,7 @@ type store =
   ; heap : Heap.heap
   ; symbolic_ctx : Symbolic.branch
   ; cons_ctx : Type_ctx.cons_ctx
+  ; disclosed_cons_ctx : Type_ctx.cons_ctx
   ; loc_ctx : LocCtx.t
   ; disclosed_locs : disclosed_locs
   } [@@deriving to_yojson]
@@ -52,6 +53,7 @@ let empty_store =
   ; heap = Heap.emptyheap
   ; symbolic_ctx = Symbolic.empty
   ; cons_ctx = Type_ctx.empty_cons_ctx
+  ; disclosed_cons_ctx = Type_ctx.empty_cons_ctx
   ; loc_ctx = LocCtx.empty
   ; disclosed_locs = Util.Pmap.empty
   }
@@ -205,18 +207,20 @@ module Storectx = struct
     (loc_ctx', symbolic_ctx', cons_ctx')
 end
 
-let infer_type_store { loc_ctx ; symbolic_ctx = { pathdecl ; _ } ; cons_ctx ; _ } =
-  (loc_ctx, pathdecl, cons_ctx)
+let infer_type_store
+    { loc_ctx ; symbolic_ctx = { pathdecl ; _ } ; disclosed_cons_ctx ; _ } =
+  (loc_ctx, pathdecl, disclosed_cons_ctx)
 
 let loc_ctx (loc_ctx, _, _) = loc_ctx
 let embed_loc_typ ty = ty
 
-let disclose_heap store =
+let disclose_all store =
   let disclose store (loc, ty) =
     match loc_name_of_loc store loc with
     | Some _ -> store
     | None -> snd (disclose_loc store loc ty) in
-  Util.Pmap.fold disclose store (Heap.loc_ctx_of_heap store.heap)
+  let store' = Util.Pmap.fold disclose store (Heap.loc_ctx_of_heap store.heap) in
+  { store' with disclosed_cons_ctx = store'.cons_ctx }
 
 (* A declaration already present is not repeated. *)
 let update_store store1 store2 =
@@ -226,16 +230,16 @@ let update_store store1 store2 =
       (fun (id, _) -> not (List.mem_assoc id store1.symbolic_ctx.pathdecl))
       store2.symbolic_ctx.pathdecl in
   let symbolic_ctx = Symbolic.extend_symbolic_ctx store1.symbolic_ctx pathdecl in
-  let cons_ctx =
+  let disclosed_cons_ctx =
     Util.Pmap.fold
       (fun cons_ctx (c, ty) ->
         if Util.Pmap.mem c cons_ctx then cons_ctx else Util.Pmap.add (c, ty) cons_ctx)
-      store1.cons_ctx store2.cons_ctx in
-  { store1 with heap ; symbolic_ctx ; cons_ctx }
+      store1.disclosed_cons_ctx store2.disclosed_cons_ctx in
+  { store1 with heap ; symbolic_ctx ; disclosed_cons_ctx }
 
-let without_heap (_, symbolic_ctx, cons_ctx) store =
+let without_heap (_, symbolic_ctx, disclosed_cons_ctx) store =
   let symbolic_ctx = { store.symbolic_ctx with pathdecl = symbolic_ctx } in
-  { empty_store with symbolic_ctx ; cons_ctx }
+  { empty_store with symbolic_ctx ; disclosed_cons_ctx }
 
 let is_equiv_store store1 store2 =
-  Util.Pmap.equal store1.cons_ctx store2.cons_ctx
+  Util.Pmap.equal store1.disclosed_cons_ctx store2.disclosed_cons_ctx

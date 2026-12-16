@@ -127,7 +127,7 @@ module MakeCompBase (BranchMonad : Util.Monad.BRANCH) = struct
             parse_and_handle_error Parser.signature lexBuffer_imports in
       let (import_val_env, import_var_ctx, import_name_ctx, import_type_env) =
         Declaration.get_imported_name_env import_decl_l in
-      let (comp_env, namectxO, cons_ctx) =
+      let (comp_env, namectxO, cons_ctx, sign_cons_ctx) =
         Declaration.get_typed_comp_env ~import_var_ctx ~import_name_ctx
           ~import_type_env implem_decl_l signature_decl_l in
       let store =
@@ -136,7 +136,7 @@ module MakeCompBase (BranchMonad : Util.Monad.BRANCH) = struct
       let (ienv, namectxP) =
         Declaration.get_typed_val_env ~namectxO ~import_type_env store.valenv
           signature_decl_l in
-      (* We should pass namectxO to get_typed_val_env so that ienv get the right image namectx*)
+      let store = { store with disclosed_cons_ctx = sign_cons_ctx } in
       (ienv, store, namectxP, namectxO)
     with Type_checker.TypingError msg -> failwith ("Typing Error: " ^ msg)
 end

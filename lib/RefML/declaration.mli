@@ -26,11 +26,15 @@ val get_imported_name_env :
   signature_decl list ->
   Syntax.val_env * Type_ctx.var_ctx * Namectx.Namectx.t * Types.type_env
 
+(* The second cons_ctx returned by get_typed_comp_env contains the exceptions
+   declared in the signature *)
 val get_typed_comp_env :
   ?import_var_ctx:Type_ctx.var_ctx ->
   ?import_name_ctx:Namectx.Namectx.t ->
   ?import_type_env:Types.type_env ->
-  implem_decl list -> signature_decl list -> comp_env * Namectx.Namectx.t * Type_ctx.cons_ctx
+  implem_decl list ->
+  signature_decl list ->
+  comp_env * Namectx.Namectx.t * Type_ctx.cons_ctx * Type_ctx.cons_ctx
 
 (* The interactive environment made of one Proponent name per declaration of the
    signature, bound to the value the given environment gives its identifier. *)

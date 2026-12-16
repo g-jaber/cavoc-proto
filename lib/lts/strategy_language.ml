@@ -98,7 +98,7 @@ struct
 
   let infer_type_store store = store.storectx
   let store_ctx_of_a_nf = A_nf.store_ctx_of_a_nf
-  let disclose_heap = Fun.id
+  let disclose_all = Fun.id
   let complete_abstract_store _ = Fun.id
 
   (* The pending move [concretize_a_nf] packages for eval, which receives no

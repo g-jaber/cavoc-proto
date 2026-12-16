@@ -106,10 +106,8 @@ end = struct
     { opconf; ienv= Lang.IEnv.empty namectxO; pos }
 
   let init_pconf store ienv namectxP namectxO =
-    let store_ctx = Lang.Storectx.empty in
-    (* we suppose that the initial store is not shared *)
-    (* TODO: Why? *)
-    let pos = TypingLTS.init_pas_pos store_ctx namectxP namectxO in
+    let pos =
+      TypingLTS.init_pas_pos (Lang.infer_type_store store) namectxP namectxO in
     { store; ienv; pos }
 
   let equiv_act_conf act_conf act_confb =

@@ -119,9 +119,7 @@ module type LANG = sig
   val concretize_a_nf :
     store -> IEnv.t -> abstract_normal_form * IEnv.Renaming.t -> opconf * IEnv.t
 
-  (* Every location holding a ground value becomes public; the identity for a
-     language without heap. *)
-  val disclose_heap : store -> store
+  val disclose_all : store -> store
 
   (* The store part of a move extended with the values of the public
      locations it does not cover yet, disclosing through them as eval does. *)
@@ -491,7 +489,7 @@ module Make (OpLang : Language.WITHAVAL_NEG) :
         return ((a_nf, lnamectx, store_ctx_of_a_nf a_nf), ienv, store'')
     | None -> stop ()
 
-  let disclose_heap = Store.disclose_heap
+  let disclose_all = Store.disclose_all
 
   let complete_abstract_store store ((a_nf_term, (astore : AStore.t)), ienv) =
     let (astore', ienv', _) =

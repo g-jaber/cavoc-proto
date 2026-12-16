@@ -256,7 +256,7 @@ module MakeBase (OpLang : Language.WITHAVAL_INOUT) = struct
         return ((a_nf, lnamectx, store_ctx_of_a_nf a_nf), ienv, store'')
     | None -> stop ()
 
-  let disclose_heap = OpLang.Store.disclose_heap
+  let disclose_all = OpLang.Store.disclose_all
 
   let complete_abstract_store store
       ((a_nf_term, (astore : AStore.t)), (fname_env, stack)) =
@@ -283,15 +283,6 @@ module MakeBase (OpLang : Language.WITHAVAL_INOUT) = struct
         fnamectxP_pmap in
     let open BranchMonad in
     let* (skel, typ) = OpLang.generate_nf_term_call fnamectxP_split in
-    (* TODO: There are cases in which the behavior is strange.
-             - If the input type is exn, no move will be generated.
-             This is caused by the storectx always being empty.
-             There's a comment in init_pconf (ogs/ogslts.ml)
-             waying that we suppose the initial storectx to be
-             empty, but it is never filled with anything in
-             subsequent calls to o_trans_gen.
-             - generate_abstract_val does not handle ref types, for
-             some reason. *)
     let* (a_nf_term, (storectx, lfnamectx)) =
       fill_abstract_val storectx fnamectxP skel in
     let* (astore, (_, lfnamectx)) =

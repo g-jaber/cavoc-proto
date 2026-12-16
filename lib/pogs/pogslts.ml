@@ -51,7 +51,7 @@ module Make (Lang : Lang.Interactive.LANG_WITH_INIT) :
     let* ((a_nf, _, _), ienv, store) =
       Lang.eval (act_conf.opconf, namectxO, TypingLTS.get_storectx act_conf.pos)
     in
-    let store = Lang.disclose_heap store in
+    let store = Lang.disclose_all store in
     let (a_nf, ienv) = Lang.complete_abstract_store store (a_nf, ienv) in
     let move = (TypingLTS.Moves.Output, (a_nf, Lang.IEnv.dom ienv)) in
     let (_, pos) = TypingLTS.trigger_move act_conf.pos move in
@@ -88,7 +88,7 @@ module Make (Lang : Lang.Interactive.LANG_WITH_INIT) :
     { opconf; ienv= Lang.IEnv.empty namectxO; pos }
 
   let init_pconf store ienv namectxP namectxO =
-    let store = Lang.disclose_heap store in
+    let store = Lang.disclose_all store in
     let pos =
       TypingLTS.init_pas_pos (Lang.infer_type_store store) namectxP namectxO in
     { store; ienv; pos }

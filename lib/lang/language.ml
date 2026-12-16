@@ -39,9 +39,9 @@ module type STORE = sig
   val loc_ctx : Storectx.t -> LocCtx.t
   val embed_loc_typ : LocCtx.typ -> typ
 
-  (* Every location holding a ground value is disclosed, the others being of
-     unknown type. *)
-  val disclose_heap : store -> store
+  (* disclose_all μ discloses all the constructors of μ, and all its locations
+     storing ground values *)
+  val disclose_all : store -> store
 
   (* update_store µ µ' is µ[µ'], a declaration already in µ not repeated. *)
   val update_store : store -> store -> store

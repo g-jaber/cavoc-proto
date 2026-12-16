@@ -271,7 +271,7 @@ let get_typed_comp_env ?(import_var_ctx = Type_ctx.empty_var_ctx)
       field_ctx;
     } in
   let (comp_env, name_ctxO') = typing_decl_l type_ctx var_decls comp_decl_l in
-  (comp_env, name_ctxO', cons_ctx)
+  (comp_env, name_ctxO', cons_ctx, Util.Pmap.list_to_pmap sign_exn_l)
 
 (* [namectxO] is the Opponent context the values of the interactive environment
    may mention. Copairing later requires the module's actual one, imports
