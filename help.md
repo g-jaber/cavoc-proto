@@ -16,6 +16,7 @@ signature are fixed; you choose how to interact with it.
    — to get it back without playing.
 
 Repeat step 3 until the module fails, or click "Stop" to leave the game.
+Click "Back" to take back your last move together with the module's answer.
 
 ## The card's live panels
 
@@ -55,3 +56,4 @@ client your play defines, rewritten after each move. The choice panel says
 whose move you are taking, and offers only the moves that keep the play
 definable — so the pair of programs always exists. The LTS options are fixed
 there: the concrete CPS stack, with visibility and well-bracketing on.
+"Back" takes back the last move, whichever participant it was for.
