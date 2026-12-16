@@ -21,6 +21,7 @@ module type IBUILD = sig
     ?record_move:(pol_move -> unit) ->
     ?undo_moves:(int -> unit) ->
     show_move:(player -> string -> unit) ->
+    show_outcome:(outcome -> unit) ->
     show_conf:(Yojson.Safe.t -> unit) ->
     show_moves_list:(Yojson.Safe.t list -> unit) ->
     (* the argument of get_move is the index of the last move *)
@@ -56,24 +57,36 @@ struct
 
   (* previous_pas_confs holds the passive configurations where the user chose
      before, the most recent first. *)
-  let rec build ~record_move ~undo_moves ~show_move ~show_conf ~show_moves_list
-      ~get_move previous_pas_confs conf =
-    let continue = build ~record_move ~undo_moves ~show_move ~show_conf
-        ~show_moves_list ~get_move in
+  let rec build ~record_move ~undo_moves ~show_move ~show_outcome ~show_conf
+      ~show_moves_list ~get_move previous_pas_confs conf =
+    let continue = build ~record_move ~undo_moves ~show_move ~show_outcome
+        ~show_conf ~show_moves_list ~get_move in
     (* moves is the number of moves played since the last choice of the user. *)
     let go_back moves conf = match previous_pas_confs with
       | [] -> continue previous_pas_confs conf
       | pas_conf :: previous_pas_confs ->
           undo_moves moves;
           continue previous_pas_confs (IntLTS.Passive pas_conf) in
+    (* Once Proponent has stopped no move is left, so the user can only go back
+       or quit. *)
+    let stopped outcome =
+      show_outcome outcome;
+      match previous_pas_confs with
+      | [] -> return outcome
+      | _ :: _ ->
+          show_moves_list [];
+          let* chosen = get_move (-1) in
+          match chosen with
+          | Back -> go_back 1 conf
+          | Quit | Chose _ -> return outcome in
     match conf with
     | IntLTS.Active act_conf -> begin
         let* res = IntLTS.choose (IntLTS.p_trans act_conf) in
         match res with
         | Quit -> return User_quit
         | Back -> go_back 1 conf
-        | Chose IntLTS.EvalMonad.PropStop -> return Prop_stopped
-        | Chose IntLTS.EvalMonad.PropDiverges -> return Prop_diverges
+        | Chose IntLTS.EvalMonad.PropStop -> stopped Prop_stopped
+        | Chose IntLTS.EvalMonad.PropDiverges -> stopped Prop_diverges
         | Chose (IntLTS.EvalMonad.Continue (output_move, pas_conf)) ->
             let show_name =
               show_name_at
@@ -126,7 +139,7 @@ struct
             continue (pas_conf :: previous_pas_confs) (IntLTS.Active act_conf))
 
   let interactive_build ?(record_move = fun _ -> ()) ?(undo_moves = fun _ -> ())
-      ~show_move ~show_conf ~show_moves_list ~get_move conf =
-    build ~record_move ~undo_moves ~show_move ~show_conf ~show_moves_list
-      ~get_move [] conf
+      ~show_move ~show_outcome ~show_conf ~show_moves_list ~get_move conf =
+    build ~record_move ~undo_moves ~show_move ~show_outcome ~show_conf
+      ~show_moves_list ~get_move [] conf
 end

@@ -31,6 +31,7 @@ module type IBUILD = sig
     ?record_move:(pol_move -> unit) ->
     ?undo_moves:(int -> unit) ->
     show_move:(player -> string -> unit) ->
+    show_outcome:(outcome -> unit) ->
     show_conf:(Yojson.Safe.t -> unit) ->
     show_moves_list:(Yojson.Safe.t list -> unit) ->
     (* the argument of get_move is the index of the last move *)
@@ -44,6 +45,9 @@ module type IBUILD = sig
       @param show_move
         display a textual representation of the move after each turn, together
         with the {!type:player} who made it.
+      @param show_outcome
+        display why Proponent has stopped, after which the user is offered no
+        move, so that they can only go back or quit.
       @param show_conf display the current configuration after each turn
       @param show_moves_list
         display the list of possibles moves when it's the user's turn.

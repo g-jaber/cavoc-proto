@@ -24,34 +24,38 @@ end
 let show_move player move = Moves_manager.add_move player move
 let show_conf conf : unit = Display_config.display_conf conf
 
-(* Reports why the interaction stopped. Leaving the game is the user's own
-   doing, so it is only logged; the other outcomes are worth a modal. *)
-let report_interaction_end (outcome : Lts.Interactive_build.outcome) =
+(* Proponent stopping is worth a modal, shown as soon as it happens. *)
+let show_outcome (outcome : Lts.Interactive_build.outcome) =
   let open Lts.Interactive_build in
-  match outcome with
-  | User_quit ->
-      Ui_helpers.print_to_output (string_of_outcome outcome);
-      Lwt.return_unit
-  | Prop_stopped | Prop_diverges ->
-      let text =
-        match outcome with
-        (* In RefML, Proponent stops playing exactly when an assertion
-           failed. *)
-        | Prop_stopped -> "The module has produced a failed assertion."
-        | _ -> string_of_outcome outcome in
-      let message = Js.string text in
-      let () = Js.Unsafe.global##onSuccess (Js.Unsafe.inject message) in
-      Lwt.return_unit
+  let text =
+    match outcome with
+    (* In RefML, Proponent stops playing exactly when an assertion
+       failed. *)
+    | Prop_stopped -> "The module has produced a failed assertion."
+    | _ -> string_of_outcome outcome in
+  let message = Js.string text in
+  Js.Unsafe.global##onSuccess (Js.Unsafe.inject message)
+
+(* Logs why the interaction stopped, Proponent stopping having been shown by
+   show_outcome already. *)
+let report_interaction_end (outcome : Lts.Interactive_build.outcome) =
+  Ui_helpers.print_to_output (Lts.Interactive_build.string_of_outcome outcome);
+  Lwt.return_unit
 
 let show_moves_list (json_list : Yojson.Safe.t list) =
-  let display_of (v : Yojson.Safe.t) = Yojson.Safe.pretty_to_string v in
-  let id_of i (v : Yojson.Safe.t) =
-    match v with
-    | `Assoc fields -> (
-        match List.assoc_opt "id" fields with Some (`Int n) -> n | _ -> i)
-    | _ -> i in
-  let moves = List.mapi (fun i v -> (id_of i v, display_of v)) json_list in
-  Moves_display.generate_clickables moves
+  match json_list with
+  | [] ->
+      Moves_display.render_notice ~caption:"No move left"
+        "Back takes back your last move, Stop ends the game."
+  | _ ->
+      let display_of (v : Yojson.Safe.t) = Yojson.Safe.pretty_to_string v in
+      let id_of i (v : Yojson.Safe.t) =
+        match v with
+        | `Assoc fields -> (
+            match List.assoc_opt "id" fields with Some (`Int n) -> n | _ -> i)
+        | _ -> i in
+      let moves = List.mapi (fun i v -> (id_of i v, display_of v)) json_list in
+      Moves_display.generate_clickables moves
 
 let get_move n =
   let open Interaction_signals in
@@ -200,7 +204,8 @@ let evaluate_composition kind_lts module_participant client_participant =
          ~imported_sig:
            (participant_lexbuf module_participant ~ext:".mli"
               module_participant.Editor_manager.signature_code)) in
-  let%lwt outcome = Driver.drive ~show_moves_list ~get_move [] 0 init_conf in
+  let%lwt outcome =
+    Driver.drive ~show_moves_list ~get_move ~show_outcome [] 0 init_conf in
   report_interaction_end outcome
 
 (* The synthesis page, where only the first card's signature is read and both
@@ -281,8 +286,8 @@ let evaluate_code () =
           "Client synthesis is not available in the symbolic setting.";
         let%lwt outcome =
           IBuild.interactive_build
-            ~undo_moves:Moves_manager.remove_last_moves ~show_move ~show_conf
-            ~show_moves_list ~get_move init_conf in
+            ~undo_moves:Moves_manager.remove_last_moves ~show_move ~show_outcome
+            ~show_conf ~show_moves_list ~get_move init_conf in
         report_interaction_end outcome)
       else
         let (module OGS_LTS) = Lts_kind.build_concrete_lts kind_lts in
@@ -326,6 +331,7 @@ let evaluate_code () =
 
         let%lwt outcome =
           IBuild.interactive_build ~record_move ~undo_moves ~show_move
-            ~show_conf ~show_moves_list ~get_move (OGS_LTS.Passive init_pconf)
+            ~show_outcome ~show_conf ~show_moves_list ~get_move
+            (OGS_LTS.Passive init_pconf)
         in
         report_interaction_end outcome

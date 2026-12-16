@@ -103,10 +103,11 @@ struct
   (* previous_pas_confs holds the passive configurations where the user chose
      before, the most recent first, each with the number of moves shown then;
      moves_shown is the number of moves shown now. *)
-  let rec drive ~show_moves_list ~get_move previous_pas_confs moves_shown
-      (conf : Composition.conf) : Lts.Interactive_build.outcome Lwt.t =
+  let rec drive ~show_moves_list ~get_move ~show_outcome previous_pas_confs
+      moves_shown (conf : Composition.conf) : Lts.Interactive_build.outcome Lwt.t
+      =
     let open Lts.Interactive_build in
-    let continue = drive ~show_moves_list ~get_move in
+    let continue = drive ~show_moves_list ~get_move ~show_outcome in
     let go_back () =
       match previous_pas_confs with
       | [] -> continue previous_pas_confs moves_shown conf
@@ -114,11 +115,23 @@ struct
           Moves_manager.remove_last_moves (moves_shown - moves_shown_then);
           continue previous_pas_confs moves_shown_then
             (Composition.Passive pconf) in
+    (* Once Proponent has stopped no move is left, so the user can only go back
+       or quit. *)
+    let stopped outcome =
+      show_outcome outcome;
+      match previous_pas_confs with
+      | [] -> Lwt.return outcome
+      | _ :: _ -> (
+          show_moves_list [];
+          let%lwt chosen = get_move (-1) in
+          match chosen with
+          | Back -> go_back ()
+          | Quit | Chose _ -> Lwt.return outcome) in
     match conf with
     | Composition.Active aconf -> begin
         match Composition.EvalMonad.run (Composition.par_p_trans aconf) with
-        | Composition.EvalMonad.PropStop -> Lwt.return Prop_stopped
-        | Composition.EvalMonad.PropDiverges -> Lwt.return Prop_diverges
+        | Composition.EvalMonad.PropStop -> stopped Prop_stopped
+        | Composition.EvalMonad.PropDiverges -> stopped Prop_diverges
         | Composition.EvalMonad.Continue (comp_move, next) ->
             let move_string =
               Composition.string_of_comp_move_from aconf comp_move in

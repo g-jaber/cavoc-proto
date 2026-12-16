@@ -186,16 +186,21 @@ let run_interaction (type a)
           failwith
             "The yojson encoding of the move is not an Assoc. Please report."
     in
-    print_endline "The possible moves are:";
+    if results_list = [] then print_endline "There is no possible move."
+    else print_endline "The possible moves are:";
     List.iter print_endline
       (List.mapi
          (fun i m -> string_of_int (i + 1) ^ ": " ^ string_of_yojson_move m)
          results_list) in
   let get_move n =
     let n = n + 1 in
-    print_endline
-      ("Choose an integer between 1 and " ^ string_of_int n
-     ^ " to decide what to do, or type 'exit' to stop.");
+    if n = 0 then
+      print_endline
+        "Type 'back' to take back your last move, or 'exit' to stop."
+    else
+      print_endline
+        ("Choose an integer between 1 and " ^ string_of_int n
+       ^ " to decide what to do, or type 'exit' to stop.");
     let aux askagain line =
       if line = "back" then Some Lts.Interactive_build.Back else
       match int_of_string_opt line with
@@ -208,13 +213,19 @@ let run_interaction (type a)
             print_endline "choice out of range";
             askagain ()) in
     IBuild.UserMonad.return
-      (match ask_or_quit (Printf.sprintf "1..%d/back" n) aux with
+      (match
+         ask_or_quit
+           (if n = 0 then "back" else Printf.sprintf "1..%d/back" n)
+           aux
+       with
       | None -> Lts.Interactive_build.Quit
       | Some answer -> answer) in
 
   let _result =
-    IBuild.interactive_build ~show_move ~show_conf ~show_moves_list ~get_move
-      init_conf in
+    IBuild.interactive_build ~show_move
+      ~show_outcome:(fun outcome ->
+        print_endline (Lts.Interactive_build.string_of_outcome outcome))
+      ~show_conf ~show_moves_list ~get_move init_conf in
   ()
 
 let open_lexbuf filename =
