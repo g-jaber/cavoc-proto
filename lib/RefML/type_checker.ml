@@ -69,8 +69,22 @@ let rec infer_type type_ctx type_subst expr =
             ^ Type_ctx.string_of_cons_ctx type_ctx.cons_ctx
             ^ " .")
     end
-  | Constructor (_cons, None) ->
-      failwith "Empty constructor not implemented yet (infer_type)"
+  | Constructor (cons, None) -> begin
+      match Util.Pmap.lookup cons type_ctx.cons_ctx with
+      | Some (TArrow _ as cty) ->
+          Util.Error.fail_error
+            ("Error typing: the constructor "
+            ^ Syntax.string_of_constructor cons
+            ^ " of type " ^ string_of_typ cty ^ " expects an argument.")
+      | Some ty -> (ty, type_subst)
+      | None ->
+          Util.Error.fail_error
+            ("Error: the constructor "
+            ^ Syntax.string_of_constructor cons
+            ^ " is not defined in the environment "
+            ^ Type_ctx.string_of_cons_ctx type_ctx.cons_ctx
+            ^ " .")
+    end
   | Name n -> begin
       match Namectx.Namectx.lookup_exn (Type_ctx.get_name_ctx type_ctx) n with
       | ty -> (Types.refresh_forall ty, type_subst)
@@ -370,8 +384,17 @@ let rec infer_type type_ctx type_subst expr =
         let (ty', type_subst') =
           begin match pat with
           | PatCons _ ->
-              (* TODO: We should check that the constructor exists *)
-              infer_type type_ctx type_subst e_handler
+              let (pattern_ty, binder_l) =
+                most_general_pattern_type type_ctx pat in
+              if pattern_ty <> TExn then
+                Util.Error.fail_error
+                  ("Error typing " ^ Syntax.string_of_term expr
+                 ^ " : only exception patterns may appear in a try-with \
+                    handler.");
+              let extend ctx (id, ty) = Type_ctx.extend_var_ctx ctx id ty in
+              infer_type
+                (List.fold_left extend type_ctx binder_l)
+                type_subst e_handler
           | PatVar id ->
               let type_ctx' = Type_ctx.extend_var_ctx type_ctx id TExn in
               infer_type type_ctx' type_subst e_handler
