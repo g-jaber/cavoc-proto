@@ -340,11 +340,11 @@ module MakeBase (OpLang : Language.WITHAVAL_INOUT) = struct
       (*let ty_out' = OpLang.get_output_type nty in*)
       if type_check_oplang_val ty_arg (aval, lnamectx) then Some namectxP
       else None in
-    let type_check_ret aval ty_hole _ty_out =
-      match Stackctx.is_last stackctxP () ty_hole with
+    (* For a raise, ty_hole is exn and ty_out the type of the top of the stack. *)
+    let type_check_ret aval ty_hole ty_out =
+      match Stackctx.is_last stackctxP () ty_out with
       | None -> None
       | Some stackctxP' -> begin
-          (* We could also check Stackctx.is_last stackctx () ty_out *)
           let namectxP' = (fnamectxP, stackctxP') in
           if type_check_oplang_val ty_hole (aval, lnamectx) then Some namectxP'
           else None
