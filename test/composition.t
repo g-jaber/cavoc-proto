@@ -94,3 +94,4 @@ program does not have, so the two cannot be combined.
 
   $ cavoc-explore_cli -compose -program compose/module.ml compose/module.mli compose/client.ml compose/client.mli
   Error: composition applies to modules, not programs: it links them through the signature of the first, which a program does not have.
+  [1]
