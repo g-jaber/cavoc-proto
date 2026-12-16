@@ -14,7 +14,7 @@ type nup =
   | ABool of bool
   | APair of nup * nup
   | ARecord of (Syntax.id, nup) Util.Pmap.pmap
-  | ACons of Syntax.constructor * nup
+  | ACons of Syntax.constructor * nup option
   | ASymb of Symbolic.symbolic_expr
   | AFree of Names.name
   | ABound of Names.name
@@ -99,7 +99,8 @@ module Make
     | ABool b -> Format.pp_print_bool fmt b
     | ASymb sexpr -> Symbolic.pp_constraint fmt sexpr
     | APair (nup1, nup2) -> Format.fprintf fmt "(%a,%a)" pp_nup nup1 pp_nup nup2
-    | ACons (c, nup') ->
+    | ACons (c, None) -> Syntax.pp_constructor fmt c
+    | ACons (c, Some nup') ->
         Format.fprintf fmt "%a %a" Syntax.pp_constructor c pp_nup nup'
     | ARecord fields ->
         Format.pp_print_string fmt "{ ";
@@ -121,7 +122,8 @@ module Make
   let rec add_names lnames = function
     | AUnit | AInt _ | ABool _ | ASymb _ | ALocFree _ | ALocBound _ -> lnames
     | APair (nup1, nup2) -> add_names (add_names lnames nup1) nup2
-    | ACons (_, nup') -> add_names lnames nup'
+    | ACons (_, None) -> lnames
+    | ACons (_, Some nup') -> add_names lnames nup'
     | ARecord fields ->
         Util.Pmap.fold
           (fun lnames' (_, nup') -> add_names lnames' nup')
@@ -140,7 +142,8 @@ module Make
         fold_free_names_of_abstract_val f
           (fold_free_names_of_abstract_val f acc nup1)
           nup2
-    | ACons (_, nup') -> fold_free_names_of_abstract_val f acc nup'
+    | ACons (_, None) -> acc
+    | ACons (_, Some nup') -> fold_free_names_of_abstract_val f acc nup'
     | ARecord fields ->
         Util.Pmap.fold
           (fun acc' (_, nup') -> fold_free_names_of_abstract_val f acc' nup')
@@ -155,7 +158,8 @@ module Make
         APair
           ( map_free_names_of_abstract_val f nup1,
             map_free_names_of_abstract_val f nup2 )
-    | ACons (c, nup') -> ACons (c, map_free_names_of_abstract_val f nup')
+    | ACons (c, payload) ->
+        ACons (c, Option.map (map_free_names_of_abstract_val f) payload)
     | ARecord fields ->
         ARecord (Util.Pmap.map_im (map_free_names_of_abstract_val f) fields)
 
@@ -179,7 +183,8 @@ module Make
     | AUnit | AInt _ | ABool _ | ASymb _ | AFree _ | ALocFree _ | ALocBound _ ->
         nup
     | APair (nup1, nup2) -> APair (rename nup1 renam, rename nup2 renam)
-    | ACons (c, nup') -> ACons (c, rename nup' renam)
+    | ACons (c, payload) ->
+        ACons (c, Option.map (fun nup' -> rename nup' renam) payload)
     | ARecord fields ->
         ARecord (Util.Pmap.map_im (fun nup' -> rename nup' renam) fields)
     | ABound nn -> AFree (Renaming.Renaming.lookup renam nn)
@@ -198,7 +203,8 @@ module Make
     | (APair (nup11, nup12), APair (nup21, nup22)) ->
         is_equiv_abstract_val store1 store2 nup11 nup21
         && is_equiv_abstract_val store1 store2 nup12 nup22
-    | (ACons (c1, nup1'), ACons (c2, nup2')) ->
+    | (ACons (c1, None), ACons (c2, None)) -> c1 = c2
+    | (ACons (c1, Some nup1'), ACons (c2, Some nup2')) ->
         c1 = c2 && is_equiv_abstract_val store1 store2 nup1' nup2'
     | (ARecord fields1, ARecord fields2) ->
         let fields1 = Util.Pmap.to_list fields1 in
@@ -287,14 +293,16 @@ module Make
           let exn_cons_map =
             Util.Pmap.filter_map_im
               (fun ty ->
-                match ty with TArrow (_, TExn) -> Some ty | _ -> None)
+                match ty with
+                | TArrow (_, TExn) | TExn -> Some ty
+                | _ -> None)
               cons_ctx in
           let* (c, cons_ty) = para_list @@ Util.Pmap.to_list exn_cons_map in
           begin match cons_ty with
           | TArrow (pty, _) ->
               let* (nup, res) = aux res pty in
-              return (ACons (c, nup), res)
-          | _ -> failwith "TODO"
+              return (ACons (c, Some nup), res)
+          | _ -> return (ACons (c, None), res)
           end
       | TRecord fields ->
           let instantiate_field m (field_name, ty) =
@@ -355,10 +363,14 @@ module Make
           if Namectx.has_type_name namectxO tn || Namectx.has_type_name lnamectx tn
           then is_next_name res nn (Types.force_negative_type ty)
           else None
-      (* | (TExn, ACons (c, nup')) ->
-        let (TArrow (param_ty, _)) = Util.Pmap.lookup_exn c (Util.Pmap.concat namectxP namectxO) in
-        type_check_abstract_val namectxP namectxO param_ty nup' *)
       | (TName _, _) -> None
+      | (TExn, ACons (c, payload)) -> begin
+          match (Util.Pmap.lookup c cons_ctx, payload) with
+          | (Some (TArrow (pty, TExn)), Some nup') -> aux res pty nup'
+          | (Some TExn, None) -> Some res
+          | _ -> None
+        end
+      | (TExn, _) -> None
       | (TRef ty', ALocFree loc_name) ->
           if
             List.mem loc_name (Store.LocCtx.get_names loc_ctx)
@@ -374,7 +386,7 @@ module Make
       | (TVar _, _) ->
           failwith @@ "Error: trying to type-check a nup of type "
           ^ Types.string_of_typ ty ^ ". Please report."
-      | (TUndef, _) | (TSum _, _) | (TExn, _) | (TypeUniverse, _) ->
+      | (TUndef, _) | (TSum _, _) | (TypeUniverse, _) ->
           failwith @@ "Error: type-checking a nup of type "
           ^ Types.string_of_typ ty ^ " is not yet supported."
       | (TAlgebraic _, _) ->
@@ -392,9 +404,8 @@ module Make
     | Symbolic sexpr -> ASymb sexpr
     | Pair (value1, value2) ->
         APair (nup_of_ground_value value1, nup_of_ground_value value2)
-    | Constructor (c, Some value') -> ACons (c, nup_of_ground_value value')
-    | Constructor (_, None) ->
-        failwith "Empty constructor not implemented yet (nup_of_ground_value)"
+    | Constructor (c, payload) ->
+        ACons (c, Option.map nup_of_ground_value payload)
     | Record fields -> ARecord (Util.Pmap.map_im nup_of_ground_value fields)
     | _ ->
         failwith
@@ -444,8 +455,8 @@ module Make
             let (loc_name, store') = Store.disclose_loc store loc ty' in
             (ALocBound loc_name, (ienv, store'))
       end
-    | (Constructor (c, Some value'), TExn) ->
-        (ACons (c, nup_of_ground_value value'), (ienv, store))
+    | (Constructor (c, payload), TExn) ->
+        (ACons (c, Option.map nup_of_ground_value payload), (ienv, store))
     | (Record val_fields, TRecord ty_fields) ->
         let abstracting_field (new_fields, current_res) (field_name, expr) =
           let associated_ty = Util.Pmap.lookup_exn field_name ty_fields in
@@ -502,7 +513,7 @@ module Make
     | ABool b -> Bool b
     | ASymb sexpr -> Symbolic sexpr
     | APair (nup1, nup2) -> Pair (value_of_ground_nup nup1, value_of_ground_nup nup2)
-    | ACons (c, nup') -> Constructor (c, Some (value_of_ground_nup nup'))
+    | ACons (c, payload) -> Constructor (c, Option.map value_of_ground_nup payload)
     | ARecord fields -> Record (Util.Pmap.map_im value_of_ground_nup fields)
     | AFree nn | ABound nn ->
         failwith
