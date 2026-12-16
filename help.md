@@ -16,7 +16,8 @@ signature are fixed; you choose how to interact with it.
    — to get it back without playing.
 
 Repeat step 3 until the module fails, or click "Stop" to leave the game.
-Click "Back" to take back your last move together with the module's answer.
+Click "Back" to take back your last move together with the module's answer,
+also once the module has failed.
 
 ## The card's live panels
 

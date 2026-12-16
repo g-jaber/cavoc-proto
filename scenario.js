@@ -392,6 +392,8 @@ async function cavocTutorialScenario(level) {
 }
 
 async function cavocLoadLevel(level) {
+    /* A stopped play still runs, waiting for Back or Stop. */
+    cavocStopIfRunning();
     /* Past the last entry of the manifest's list means the tutorial is
        over (an end condition that needs no 404, which a static host with
        a fallback page would not produce). */
@@ -447,7 +449,7 @@ let cavocEndedModal = null;
 let cavocTutoSuccessModal = null;
 let cavocTutoEndModal = null;
 
-/* Called by OCaml (see bin/evaluate_code.ml) once the interaction is over. */
+/* Called by OCaml (see bin/evaluate_code.ml) when the module stops playing. */
 function onSuccess(message) {
     if (cavocTutorial) {
         setModalMessage(cavocTutoSuccessModal, message);
@@ -460,7 +462,7 @@ function onSuccess(message) {
 
 function cavocBuildModals() {
     cavocEndedModal = createModal('interaction-ended', true);
-    setModalTitle(cavocEndedModal, 'Interaction ended');
+    setModalTitle(cavocEndedModal, 'The play has stopped');
     addModalButton(cavocEndedModal, 'Ok', (_) => closeModal(cavocEndedModal));
 
     cavocTutoSuccessModal = createModal('tuto-success', false);
