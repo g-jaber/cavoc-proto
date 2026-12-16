@@ -1,6 +1,4 @@
-(* A view-function strategy as a Strategy.LTS over the typing LTS of the
-   language it was built over, directly composable against an ordinary
-   component of that language. *)
+(* The OGS strategy given by a view function, over the typing LTS of IntLang *)
 module MakeComponent
     (IntLang : Lang.Interactive.LANG)
     (TypingLTS :
@@ -25,8 +23,7 @@ struct
 
   include Ogslts.Make (ViewFunctionLang) (TypingLTS)
 
-  (* Each initial Player name is bound to its empty-view pointed view, over
-     a domain rebuilt with empty hints. *)
+  (* initial_ienv associates to each Player name its initial pointed view *)
   let initial_ienv position =
     let namectxP = TypingLTS.get_namectxP position in
     let namectxO = TypingLTS.get_namectxO position in
@@ -46,8 +43,7 @@ struct
       (TypingLTS.get_namectxP position)
       (TypingLTS.get_namectxO position)
 
-  (* The view function stands at the position after the initial move, as the
-     builder does for the tail of a play starting with it. *)
+  (* The store starts at the position after the initial move *)
   let initial_active_conf strategy
       ((direction, initial_move) as initial_action : TypingLTS.Moves.pol_move)
       position =

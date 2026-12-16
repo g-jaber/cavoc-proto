@@ -11,8 +11,7 @@ module type MOVETREE = sig
     continuation: t;
   }
 
-  (* The bookkeeping of Vis_lts.MakeNameIndexed run on both polarities, so
-     that both moves of an op_move can be converted to view-local levels. *)
+  (* The views of the two players, used to rename both moves of a branch *)
   type full_view = {
     player_view: TypingLTS.Moves.Renaming.t;
     player_views_at_opponent_names: View.view_map;
@@ -24,8 +23,8 @@ module type MOVETREE = sig
   val add_play : t -> Play.t -> t
   val initial_full_view : TypingLTS.position -> full_view
 
-  (* The move read in the view: its free names at the view's levels, at the
-     empty ambient context; every free name must lie in the view's image. *)
+  (* Taking ρ : Δ ↪ Γ, view_local_move ρ m renames the free names of m
+     from Γ to Δ. We suppose that they are all in the view. *)
   val view_local_move :
     TypingLTS.Moves.Renaming.t -> TypingLTS.Moves.move -> TypingLTS.Moves.move
 end
@@ -175,8 +174,8 @@ module Make
     insert_op_moves tree (initial_full_view (Play.initial_position play)) play
 end
 
-(* The movetree run as an interactive language: the run state is the
-   remaining tree with its full view, and γ binds Player names to nothing. *)
+(* The following functor creates a module of type Interactive.LANG
+   whose stores contain a movetree. *)
 module MakeLang
     (A_nf : Lang.Interactive.TYPED_A_NF)
     (Movetree :

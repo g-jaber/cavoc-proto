@@ -53,9 +53,8 @@ module type LTS_WITH_INIT = sig
       implementation and the signature of a module, and return an initial
       {{!type: Lts.Strategy.LTS.passive_conf}passive configuration}
 
-      [opponent_signature], when provided, is the signature of names the module
-      may use but does not implement: they become Opponent names of the
-      configuration. *)
+      [opponent_signature] is the signature of the names provided by
+      Opponent. *)
 end
 
 module type LTS_WITH_INIT_BIN = sig
@@ -63,8 +62,8 @@ module type LTS_WITH_INIT_BIN = sig
 
   val lexing_init_aconf : Lexing.lexbuf -> Lexing.lexbuf -> active_conf
 
-  (* The two modules share one signature, given in two buffers since parsing
-     consumes its buffer. *)
+  (* first_sig and second_sig are two lexing buffers over the same signature,
+     since parsing consumes its buffer *)
   val lexing_init_pconf :
     first_implem:Lexing.lexbuf ->
     second_implem:Lexing.lexbuf ->
@@ -87,8 +86,6 @@ module Tensor
 
   type passive_conf = S1.passive_conf * S2.passive_conf
 
-  (* The two configurations are substituted into the signature to stay
-     concrete. *)
   include
     LTS
       with module TypingLTS = Typing.Tensor(S1.TypingLTS)(S2.TypingLTS)
@@ -183,9 +180,9 @@ end = struct
        return ((direction_of2 dir, Either.Right move), ActiveRight (pas1, act2)))
 end
 
-(* The split of a strategy over T into a strategy over T ⊸ T: its
-   configurations carry a renaming from the concatenation of the two sides
-   to its own position. *)
+(* The split of a strategy over T into a strategy over T ⊸ T.
+   Its configurations contain a renaming from the concatenated name contexts
+   to the ones of the strategy. *)
 module Split
     (T : Typing.LTS)
     (S : LTS with module TypingLTS.Moves = T.Moves) : sig
@@ -263,7 +260,6 @@ end = struct
       (Concatenation.get_namectxP position)
       (Concatenation.get_namectxO position)
 
-  (* The renaming must land in the strategy's own contexts. *)
   let check_renaming own_position (renaming : renaming) =
     assert (
       same_context
@@ -326,10 +322,9 @@ end = struct
     | Some aconf -> return (action, aconf)
 end
 
-(* The join of a strategy over T ⊸ T into a strategy over T', at a single
-   position starting as the concatenations of the two sides: its
-   configurations carry a renaming from that position to the
-   concatenation. *)
+(* The join of a strategy over T ⊸ T into a strategy over T'.
+   Its configurations contain a renaming from their own name contexts
+   to the concatenated ones. *)
 module Join
     (T : Typing.LTS)
     (T' : Typing.LTS with module Moves = T.Moves)

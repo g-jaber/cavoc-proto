@@ -1,5 +1,3 @@
-(* MakeBase is left unsealed for Definability.MakeWithDirectStyle to include;
-   Make is its sealed alias. *)
 module MakeBase (OpLang : Language.WITHAVAL_INOUT) = struct
   module EvalMonad = OpLang.EvalMonad
   module BranchMonad = OpLang.AVal.BranchMonad
@@ -191,7 +189,7 @@ module MakeBase (OpLang : Language.WITHAVAL_INOUT) = struct
     let typed_term =
       OpLang.type_annotating_val ~inj_ty:Fun.id ~get_type_fname ~get_type_cname
         a_nf_term' in
-    (* The store part first: it allocates the locations the value mentions. *)
+    (* We first deal with the store, since it allocates the locations that appear in the abstract value *)
     let newstore = AStore.concretize store fname_env astore' in
     let f_val (aval, ty) =
       (OpLang.AVal.subst_pnames fname_env newstore ty aval, ()) in

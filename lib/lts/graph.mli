@@ -7,12 +7,11 @@ module type GRAPH = sig
   (* *)
   type graph
 
+  (* Beware that the four callbacks are never called *)
   val compute_graph :
     show_move:(string -> unit) ->
     show_conf:(Yojson.Safe.t -> unit) ->
     show_moves_list:(Yojson.Safe.t list -> unit) ->
-    (* the argument of get_move is the 
-    number of moves *)
     get_move:(int -> int UserMonad.m) ->
     conf ->
     graph UserMonad.m

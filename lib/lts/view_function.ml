@@ -1,16 +1,11 @@
-(* Strategies as view functions: partial maps from (P-view, Opponent move,
-   extra argument) to Player move. *)
+(* Strategies are represented as view functions, i.e. partial maps from
+   P-views, Opponent moves and guards of the extra memory to Player moves. *)
 
 module type VIEWFUNCTION = sig
   module TypingLTS : Typing.LTS
   module Play : module type of Play.Make (TypingLTS)
   module View : module type of View.Make (TypingLTS.Moves.Renaming)
 
-  (* The summary of the interaction beyond the P-view that Player moves may
-     depend on, a P-view's guard being the complete read it performs on
-     it. *)
-  (* Two P-views that disagree at one guard measure the insufficiency of the
-     chosen memory. *)
   module ExtraMemory :
     Extra_memory.EXTRA_MEMORY
       with type move = TypingLTS.Moves.move
@@ -23,10 +18,9 @@ module type VIEWFUNCTION = sig
 
   val pp_view_play : Format.formatter -> view_play -> unit
 
-  (* The view current at a name's introduction, with the name's view-local
-     level in it. *)
-  (* [o_support] interprets a Player move's in-view free names in the ambient
-     context, and is rebased only at use. *)
+  (* The pointed view of a Player name is the P-view when it was introduced.
+     o_support is the thinning of the Opponent names of this P-view
+     into the Opponent context. *)
   type pointed_view = {
     view_play: view_play;
     subject: TypingLTS.Moves.Renaming.Namectx.Names.name;
@@ -36,9 +30,8 @@ module type VIEWFUNCTION = sig
   val pp_pointed_view : Format.formatter -> pointed_view -> unit
   val pointed_view_to_yojson : pointed_view -> Yojson.Safe.t
 
-  (* The argument of the view function: a P-view,
-     the pattern being that move localized on its subject, with the guard read
-     off the memory. *)
+  (* The argument of the view function: a P-view, an Opponent move on the name
+     subject of this P-view, and a guard of the extra memory. *)
   type argument = {
     view_play: view_play;
     subject: TypingLTS.Moves.Renaming.Namectx.Names.name;
@@ -55,14 +48,14 @@ module type VIEWFUNCTION = sig
   val pp : Format.formatter -> t -> unit
   val to_yojson : t -> Yojson.Safe.t
 
-  (* From the Opponent context of the moment; the name is its own level. *)
+  (* initial_pointed_view Γₒ n returns the empty P-view pointed at n *)
   val initial_pointed_view :
     TypingLTS.Moves.Renaming.Namectx.t ->
     TypingLTS.Moves.Renaming.Namectx.Names.name ->
     pointed_view
 
-  (* A recording in progress: the view function so far, the pointed view of
-     each Player name, and the memory. *)
+  (* The view function built so far, with the pointed view of each Player name
+     and the extra memory *)
   type recording = {
     view_function: t;
     pointed_views:
@@ -74,25 +67,23 @@ module type VIEWFUNCTION = sig
   val pp_recording : Format.formatter -> recording -> unit
   val recording_to_yojson : recording -> Yojson.Safe.t
 
-  (* From the Player context, whose names are their own levels, and the
-     Opponent context. *)
+  (* initial_recording Γₚ Γₒ returns the recording of the empty play *)
   val initial_recording :
     TypingLTS.Moves.Renaming.Namectx.t ->
     TypingLTS.Moves.Renaming.Namectx.t ->
     recording
 
-  (* An Opponent move localized at the pointed view of its subject, with the
-     coordinates its Player move is read in: the P-view's O-support restored
-     in the Opponent context after the move, and the provided reading
-     there. *)
+  (* An Opponent move seen as an argument of the view function,
+     with the two renamings used to localize the Player move answering to it. *)
   type localized_opponent_move = {
     argument: argument;
     o_support: View.t;
     provided_reading: TypingLTS.Moves.Renaming.t;
   }
 
-  (* From the Opponent context after the move and the weakening of its local
-     context; the memory observes the move. *)
+  (* localize_opponent_step r Γₒ ρ m returns the localization of m and the
+     recording updated with m, with Γₒ the Opponent context after m
+     and ρ the weakening of its local context. *)
   val localize_opponent_step :
     recording ->
     TypingLTS.Moves.Renaming.Namectx.t ->
@@ -100,8 +91,8 @@ module type VIEWFUNCTION = sig
     TypingLTS.Moves.move ->
     localized_opponent_move * recording
 
-  (* Record the Player move answering it, from the weakening of its local
-     context; None when a different Player move is recorded there. *)
+  (* record_player_step returns None when a different Player move is already
+     recorded for this argument. *)
   val record_player_step :
     recording ->
     localized_opponent_move ->
@@ -109,32 +100,30 @@ module type VIEWFUNCTION = sig
     TypingLTS.Moves.move ->
     recording option
 
-  (* Remap the subject to its stored view-local level and take the local
-     form; any other free name is a polymorphic name given back, outside the
-     fragment. *)
+  (* localize_incoming_move renames the subject of the move to the one of the
+     pointed view. We suppose that the move has no other free names. *)
   val localize_incoming_move :
     pointed_view -> TypingLTS.Moves.move -> TypingLTS.Moves.move
 
-  (* Take a Player move to the coordinates of a stored one, at the P-view's
-     O-support restored in the ambient Opponent context and the reading of
-     the provided context. *)
+  (* localize_player_move ρ σ m renames the free names of m using the inverse
+     of the o_support ρ, and the inverse of the provided_reading σ for the names
+     that are not in the view. *)
   val localize_player_move :
     View.t ->
     TypingLTS.Moves.Renaming.t ->
     TypingLTS.Moves.move ->
     TypingLTS.Moves.move
 
-  (* The stored Player move read back in the ambient context, its provided
-     levels through the current reading; None when one of them is beyond
-     it. *)
+  (* instantiate_player_move ρ σ is the inverse of localize_player_move ρ σ.
+     It returns None when a name is neither in the domain of ρ nor of σ. *)
   val instantiate_player_move :
     View.t ->
     TypingLTS.Moves.Renaming.t ->
     TypingLTS.Moves.move ->
     TypingLTS.Moves.move option
 
-  (* The guard is consulted only when the P-views at (view, subject,
-     pattern) disagree. *)
+  (* The guards are only used when different Player moves are recorded for the
+     same P-view and the same Opponent move. *)
   val player_move_at :
     t ->
     view_play ->
@@ -143,8 +132,8 @@ module type VIEWFUNCTION = sig
     ExtraMemory.state ->
     TypingLTS.Moves.move option
 
-  (* The view function curried at (view, subject): its P-views there, by
-     pattern then by guard, in recording order. *)
+  (* guarded_branches_at f V n returns the restriction of f to the P-view V
+     pointed at n, as a map from Opponent moves to guarded Player moves. *)
   val guarded_branches_at :
     t ->
     view_play ->
@@ -153,42 +142,40 @@ module type VIEWFUNCTION = sig
       (ExtraMemory.pattern, TypingLTS.Moves.move) Util.Pmap.pmap )
     Util.Pmap.pmap
 
-  (* The same, keeping at each pattern the one Player move its guards agree
-     on; fails where they differ. *)
+  (* We suppose that the Player moves do not depend on the guards *)
   val innocent_branches_at :
     t ->
     view_play ->
     TypingLTS.Moves.Renaming.Namectx.Names.name ->
     (TypingLTS.Moves.move, TypingLTS.Moves.move) Util.Pmap.pmap
 
-  (* The P-names of a view: the initial Player context, display hints
-     erased, followed by the names introduced by the view's Player moves. *)
+  (* player_context_of_view Γₚ V returns Γₚ extended with the names introduced
+     by the Player moves of V *)
   val player_context_of_view :
     TypingLTS.Moves.Renaming.Namectx.t ->
     view_play ->
     TypingLTS.Moves.Renaming.Namectx.t
 
-  (* Dually, the O-names: the initial Opponent context, display hints erased,
-     followed by the names the view's Opponent moves introduce. *)
+  (* opponent_context_of_view Γₒ V returns Γₒ extended with the names introduced
+     by the Opponent moves of V *)
   val opponent_context_of_view :
     TypingLTS.Moves.Renaming.Namectx.t ->
     view_play ->
     TypingLTS.Moves.Renaming.Namectx.t
 
-  (* The weakening of a Player move's local context into the Player context
-     of the view it is played at. *)
+  (* fresh_names_weakening Γₚ V m : Δ → player_context_of_view Γₚ V + Δ,
+     with Δ the local context of m *)
   val fresh_names_weakening :
     TypingLTS.Moves.Renaming.Namectx.t ->
     view_play ->
     TypingLTS.Moves.move ->
     TypingLTS.Moves.Renaming.t
 
-  (* A duplicate P-view is a no-op; a conflicting one fails: the chosen
-     memory's guards do not determine the behavior there. *)
+  (* add_player_move fails when a different Player move is already recorded for
+     this argument. *)
   val add_player_move : t -> argument -> TypingLTS.Moves.move -> t
 
-  (* The final memory state is returned for the synthesis to derive its
-     store typing from. *)
+  (* add_play also returns the extra memory at the end of the play *)
   val add_play : t -> Play.t -> t * ExtraMemory.state
 end
 
@@ -307,8 +294,7 @@ module Make
           Namectx.Names.pp_name name Namectx.Names.pp_name ambient_subject in
     Moves.erase_display_hints (Moves.map_free_names remap move)
 
-  (* The weakening of the provided context into the context of a stored
-     Player move's free names, after the view's Opponent names. *)
+  (* The provided names are put after the Opponent names of the view *)
   let provided_context_weakening o_support provided_context =
     Moves.Renaming.weak_r provided_context (Moves.Renaming.dom o_support)
 
@@ -569,8 +555,8 @@ module Make
       play
 end
 
-(* The view function run as an interactive language: γ binds each Player
-   name to its pointed view. *)
+(* The following functor creates a module of type Interactive.LANG
+   whose stores contain a view function. *)
 module MakeLang
     (A_nf : Lang.Interactive.TYPED_A_NF)
     (ViewFunction :
@@ -589,8 +575,6 @@ struct
 
     type abstract_normal_form = A_nf.abstract_normal_form
 
-    (* The initial Player context is what the view-local levels of introduced
-       Player names are counted from. *)
     type t = {
       view_function: ViewFunction.t; (* immutable during the run *)
       initial_namectxP: Renaming.Namectx.t;
@@ -606,8 +590,8 @@ struct
     let pp_value = ViewFunction.pp_pointed_view
     let value_to_yojson = ViewFunction.pointed_view_to_yojson
 
-    (* The initial move's names are the initial Player context, so they are
-       their own levels. *)
+    (* We do not weaken these names, since the Player context is empty before
+       the initial move *)
     let initial_values _strategy namectxO local_namectx =
       List.map
         (ViewFunction.initial_pointed_view namectxO)

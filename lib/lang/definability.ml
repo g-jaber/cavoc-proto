@@ -1,6 +1,6 @@
-(* The language-side operations synthesizing a source program from a
-   view-function strategy, over the well-bracketed fragment that discloses no
-   location and gives back no polymorphic name. *)
+(* This file provides the operations used to synthesize a program from a strategy.
+   We only consider well-bracketed strategies, without disclosure of locations
+   nor polymorphic names given back. *)
 
 module type OPLANG_OPS = sig
   type name
@@ -9,20 +9,15 @@ module type OPLANG_OPS = sig
   type term
   type abstract_val
 
-  (* The language's match patterns; guards arrive already reified. *)
   type source_pattern
 
-  (* The private store of the synthesized program. *)
+  (* The private store of the synthesized program *)
   type store
 
-  (* The value of a free name comes from the caller — the environment or a
-     store read; that of a bound one from the matching functions. *)
+  (* The first two arguments provide the values of the free names and of the bound names *)
   val value_of_abstract_val :
     (name -> value) -> (name -> value) -> abstract_val -> value
 
-  (* A branch of a match: its pattern as an abstract value with the source
-     identifier of each bound name, its reified guard if any, and its body
-     given the values of the bound names. *)
   type branch = {
     pattern: abstract_val;
     guard: source_pattern option;
@@ -30,16 +25,13 @@ module type OPLANG_OPS = sig
     body: (name -> value) -> term;
   }
 
-  (* λx. match x with the branches, x the given identifier: the value
-     implementing a Player name. Branches sharing a pattern are discriminated
-     by matching their guards against the state reading; an unguarded branch
-     is unconditional. *)
+  (* pattern_matching_abstraction t x τ branches returns the function
+     λx:τ. match x with branches, where the guards are matched against t *)
   val pattern_matching_abstraction :
     term option -> string -> typ -> branch list -> value
 
-  (* let r = callee argument in match r with the branches, r the given
-     identifier; the callee is a free name, given a value like the free names
-     of a value. *)
+  (* pattern_matching_call t r γ f V branches returns the term
+     let r = γ(f) V in match r with branches, where the guards are matched against t *)
   val pattern_matching_call :
     term option ->
     string ->
@@ -49,14 +41,12 @@ module type OPLANG_OPS = sig
     branch list ->
     term
 
-  (* The computation performing an answer: evaluate to the value. *)
   val term_of_returned_value : value -> term
 
-  (* t; u *)
   val sequence : term -> term -> term
 
-  (* The store allocated around a client term, one reference per location;
-     the identity on an empty store. *)
+  (* allocate_store S t returns the term t preceded by the allocation of the
+     references of S *)
   val allocate_store : store -> term -> term
 end
 
@@ -72,8 +62,6 @@ module type WITHAVAL_INOUT_DEFINABILITY = sig
        and type abstract_val = AVal.abstract_val
 end
 
-(* What the generic synthesis consumes: the language's operations over the
-   interactive names and types, with the value component of a move. *)
 module type INTERACTIVE_OPS = sig
   module Renaming : Renaming.INJECTIVE_RENAMING
 
@@ -84,7 +72,6 @@ module type INTERACTIVE_OPS = sig
       with type name := Renaming.Namectx.Names.name
        and type typ := Renaming.Namectx.typ
 
-  (* The value component of a fragment move. *)
   val abstract_val_of_a_nf : abstract_normal_form -> abstract_val
 end
 
@@ -102,9 +89,6 @@ module type WITHAVAL_NEG_DEFINABILITY = sig
           Interactive.abstract_store
 end
 
-(* The CPS glue of Cps.MakeCompBase, equipped with the interactive operations
-   of the synthesis; MakeCompBase is left unsealed for MakeWithDirectStyle to
-   include, MakeComp is its sealed alias. *)
 module MakeCompBase (OpLang : WITHAVAL_INOUT_DEFINABILITY) () = struct
   include Cps.MakeCompBase (OpLang) ()
 
@@ -121,9 +105,6 @@ module MakeCompBase (OpLang : WITHAVAL_INOUT_DEFINABILITY) () = struct
     type source_pattern = OpLang.Definability.source_pattern
     type store = OpLang.Definability.store
 
-    (* A question's value is a pair, an answer's a bare abstract value; a raise
-       shares an answer's subject shape, so it is caught here, not at the move
-       level. *)
     let abstract_val_of_a_nf
         (a_nf_term, (astore : _ Interactive.abstract_store)) =
       if astore.values <> [] then
@@ -236,19 +217,16 @@ module MakeComp (OpLang : WITHAVAL_INOUT_DEFINABILITY) () :
      and type Definability.store = OpLang.Definability.store =
   MakeCompBase (OpLang) ()
 
-(* The CPS and the direct-style languages over one operational language, with
-   the CPS form of the direct-style moves: unit-named evaluation contexts
-   in place of continuation names. *)
+(* This signature contains both the CPS and the direct-style version of a language,
+   with a translation from the moves of the latter to the moves of the former. *)
 module type WITH_DIRECT_STYLE = sig
   module Cps : WITHAVAL_NEG_DEFINABILITY
   module Direct : Interactive.LANG_WITH_INIT
 
-  (* The context of a direct-style position whose stack of evaluation
-     contexts is empty. *)
+  (* cps_namectx is only defined when the stack context is empty *)
   val cps_namectx : Direct.IEnv.Renaming.Namectx.t -> Cps.Renaming.Namectx.t
 
-  (* A question introduces the continuation of its evaluation context; an
-     answer is on the pending continuation. *)
+  (* pending is the continuation name used to translate the returns *)
   val move_of_direct_style :
     pending:Cps.Names.name option ->
     Direct.abstract_normal_form * Direct.IEnv.Renaming.Namectx.t ->

@@ -20,11 +20,11 @@ module type TYPECTX = sig
   val add_fresh : t -> string -> typ -> Names.name * t
   (* The second argument is used to associate a string to the fresh variable *)
 
-  (* show_name_in Γ n is the display form of n: the string it was declared
-     with when there is one, its bare printed form otherwise. *)
+  (* show_name_in Γ n returns the string associated to n in Γ when there is one,
+     and string_of_name n otherwise *)
   val show_name_in : t -> Names.name -> string
 
-  (* The same context with empty display strings, types and order preserved. *)
+  (* erase_display_hints Γ removes the strings associated to the names of Γ *)
   val erase_display_hints : t -> t
 
   val map : (typ -> typ) -> t -> t
@@ -43,7 +43,7 @@ module type TYPECTX_PMAP = sig
        and type t = (n, typ) Util.Pmap.pmap
 end
 
-(* Contexts as lists: a name is its position; the string is a display hint. *)
+(* Typing contexts are represented as lists, with names being positions in these lists *)
 module type TYPECTX_LIST = sig
   include TYPECTX with type Names.name = int
   (*
@@ -112,7 +112,6 @@ module Make_PMAP
 
   let show_name_in _ = Names.string_of_name
 
-  (* A name is its own display here, so there is no hint to erase. *)
   let erase_display_hints = Fun.id
   let map = Util.Pmap.map_im
 
@@ -206,7 +205,7 @@ end) : TYPECTX with type typ = Types.t and type Names.name = unit = struct
   type t = Types.t list
 
   let empty = []
-  (* The top of the stack is the head, so the later context comes first. *)
+  (* We put later on top of earlier ! *)
   let concat earlier later = List.append later earlier
 
   let pp fmt = function

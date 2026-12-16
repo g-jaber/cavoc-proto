@@ -4,17 +4,13 @@ module type MOVES = sig
 
   type copattern
 
-  (* A move is exactly its copattern; the subject is read from the abstract
-     normal form inside it (get_subject_name), not stored alongside. *)
   type move = copattern [@@deriving to_yojson]
 
   val pp_move : Format.formatter -> move -> unit
   val string_of_move : move -> string
 
-  (* The _in variants display the free names with show_name, typically
-     Namectx.show_name_in of the ambient context.
-    The bound names are shown at their
-     level using the given weakening of the local context. *)
+  (* The _in variants use show_name to print the free names,
+     and the weakening of the local context to print the bound names. *)
   val pp_move_in :
     show_name:(Renaming.Namectx.Names.name -> string) ->
     Renaming.t ->
@@ -36,23 +32,22 @@ module type MOVES = sig
 
   val get_subject_name : move -> Renaming.Namectx.Names.name
 
-  (* The local context typing the names introduced by the move;
-     its names are move-local levels. *)
+  (* get_namectx m returns the name context Δ of the names introduced by m *)
   val get_namectx : move -> Renaming.Namectx.t
 
-  (* The names introduced by the move, computed via the weakening of its local
-     context into the ambient one. *)
+  (* Taking ρ : Δ → Γ + Δ the weakening of the local context of m,
+     fresh_names ρ m returns the names of Γ + Δ introduced by m. *)
   val fresh_names : Renaming.t -> move -> Renaming.Namectx.Names.name list
 
-  (* Rename the free names of the move, including the subject. *)
+  (* map_free_names f m applies f to the free names of m, with its subject *)
   val map_free_names :
     (Renaming.Namectx.Names.name -> Renaming.Namectx.Names.name) -> move -> move
 
-  (* The move with the display hints of its local context erased, so that
-     stored moves compare structurally. *)
+  (* erase_display_hints removes the strings associated to the names introduced
+     by the move, so that we can use structural equality. *)
   val erase_display_hints : move -> move
 
-  (* Names being de Bruijn levels, moves at the same position compare structurally. *)
+  (* We suppose that the two moves are played from the same position *)
   val is_equiv_move : move -> move -> bool
 end
 
@@ -125,7 +120,7 @@ include Moves
   val is_equiv_pol_move :
 end *)
 
-(* The typing LTS fixes whether the heap part of moves is compared. *)
+(* compare_heaps is true for OGS and false for POGS *)
 module Make
     (A_nf : Lang.Interactive.A_NF)
     (Equivalence : sig
@@ -160,7 +155,7 @@ module Make
     pp_move_gen ~show_name ~show_bound_name:(show_through weakening)
       ~pp_dir:no_dir fmt move
 
-  (* Bound names are displayed at their local levels. *)
+  (* We do not rename the bound names *)
   let pp_move fmt move =
     pp_move_gen ~show_name:default_show ~show_bound_name:default_show
       ~pp_dir:no_dir fmt move
@@ -261,7 +256,7 @@ module Tensor (Moves1 : POLMOVES) (Moves2 : POLMOVES) :
   let switch = function Input -> Output | Output -> Input
   let switch_direction (dir, move) = (switch dir, move)
 
-  (* The direction type of the second typing LTS is its own. *)
+  (* Moves1.direction and Moves2.direction are two different types *)
   let direction2 = function Input -> Moves2.Input | Output -> Moves2.Output
   let show_name1 show_name nn = show_name (Either.Left nn)
   let show_name2 show_name nn = show_name (Either.Right nn)
@@ -346,7 +341,6 @@ module Tensor (Moves1 : POLMOVES) (Moves2 : POLMOVES) :
           (fun nn -> Either.Right nn)
           (Moves2.fresh_names weakening2 move)
 
-  (* A free name stays on its side. *)
   let map_free_names f = function
     | Either.Left move ->
         Either.Left

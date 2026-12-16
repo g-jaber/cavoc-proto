@@ -1,5 +1,3 @@
-(* The user may always leave the game rather than answer, so quitting is part
-   of the interface of the loop. *)
 type 'a user_action = Chose of 'a | Quit
 type outcome = Prop_stopped | Prop_diverges | User_quit
 
@@ -8,8 +6,6 @@ let string_of_outcome = function
   | Prop_diverges -> "The program diverges."
   | User_quit -> "You have quit the game."
 
-(* Which side played a move, passed to show_move so a front-end can
-   distinguish the two, e.g. by colour. *)
 type player = Proponent | Opponent
 
 module type IBUILD = sig
@@ -26,8 +22,7 @@ module type IBUILD = sig
     show_move:(player -> string -> unit) ->
     show_conf:(Yojson.Safe.t -> unit) ->
     show_moves_list:(Yojson.Safe.t list -> unit) ->
-    (* the argument of get_move is the
-    number of moves *)
+    (* the argument of get_move is the index of the last move *)
     get_move:(int -> int user_action UserMonad.m) ->
     conf ->
     outcome UserMonad.m
@@ -54,8 +49,7 @@ struct
 
   open UserMonad
 
-  (* Opponent moves are supported by the Proponent name context, and
-     conversely. *)
+  (* The subject of an Opponent move is a Proponent name, and conversely *)
   let show_name_at pos =
     IntLTS.TypingLTS.Moves.Renaming.Namectx.show_name_in pos
 

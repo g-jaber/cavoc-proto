@@ -1,6 +1,5 @@
-(* A restriction over a typing LTS: a conf carried along the play, which each
-   move extends or is rejected by; the visibility restrictions below, the
-   innocence one in Innocence_lts. *)
+(* A restriction carries a configuration along the play,
+   used to prevent some moves from being played *)
 module type RESTRICTION = sig
   module TypingLTS : Lts.Typing.LTS
 
@@ -18,8 +17,9 @@ module type RESTRICTION = sig
     TypingLTS.Moves.Renaming.Namectx.t ->
     conf
 
-  (* From the target position of the move and the weakening of its local
-     context. *)
+  (* check Γₓ ρ c m returns the configuration after the move m,
+     or None when m is rejected by the restriction.
+     Γₓ is the position after m, and ρ the weakening of its local context. *)
   val check :
     TypingLTS.position ->
     TypingLTS.Moves.Renaming.t ->
@@ -85,8 +85,8 @@ module Make (Restriction : RESTRICTION) :
         (TypingLTS.get_namectxO position) )
 end
 
-(* Name-indexed visibility: each Opponent name records the Player view
-   current when it was introduced. *)
+(* Visibility where the view map associates to each Opponent name
+   the set of Proponent names available when it was introduced. *)
 module NameIndexed (TypingLTS : Lts.Typing.LTS) :
   RESTRICTION with module TypingLTS = TypingLTS = struct
   module TypingLTS = TypingLTS
@@ -141,8 +141,8 @@ end
 module MakeNameIndexed (TypingLTS : Lts.Typing.LTS) =
   Make (NameIndexed (TypingLTS))
 
-(* Stack-based visibility, for direct style: questions push the current view
-   on a stack and answers pop it. *)
+(* Visibility for direct style, where Opponent questions push the current view
+   on a stack, and Proponent answers pop it. *)
 module StackBased (TypingLTS : Lts.Typing.LTS) :
   RESTRICTION with module TypingLTS = TypingLTS = struct
   module TypingLTS = TypingLTS

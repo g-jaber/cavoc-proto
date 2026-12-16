@@ -1,5 +1,4 @@
-(* Weakenings are the single-block inclusions Δ ↪ Γ₁ + Δ + Γ₂,
-   the composites of the coprojections of contexts. *)
+(* Weakenings are the inclusions Δ ↪ Γ₁ + Δ + Γ₂ *)
 module type WEAKENING = sig
   module Namectx : Typectx.TYPECTX
 
@@ -25,10 +24,10 @@ end
 module type THINNING = sig
   include WEAKENING
 
-  (* The partial inverse of [lookup]: None exactly outside the image. *)
+  (* lookup_inv ρ n returns None when n is not in the image of ρ *)
   val lookup_inv : t -> Namectx.Names.name -> Namectx.Names.name option
 
-  (* of_support Γ names : Δ ↪ Γ, with Δ the given names in the order of Γ. *)
+  (* of_support Γ names : Δ ↪ Γ, with Δ the restriction of Γ to names *)
   val of_support : Namectx.t -> Namectx.Names.name list -> t
 end
 
@@ -40,11 +39,9 @@ module type RENAMING = sig
 
   (* sym Δ Γ : Δ + Γ → Γ + Δ*)
   val sym : Namectx.t -> Namectx.t -> t
-
-  (* The string names the fresh variable for display. *)
   val add_fresh : t -> string -> Namectx.typ -> Namectx.Names.name * t
 
-  (* tabulate Δ Γ f : Δ → Γ maps each name of Δ along f, into Γ. *)
+  (* tabulate Δ Γ f : Δ → Γ *)
   val tabulate :
     Namectx.t -> Namectx.t -> (Namectx.Names.name -> Namectx.Names.name) -> t
 end
@@ -66,7 +63,6 @@ module type INJECTIVE_RENAMING = sig
     Namectx.t -> Namectx.t -> (Namectx.Names.name -> Namectx.Names.name) -> t
 end
 
-(* Renamings over names drawn from a global gensym. *)
 module MakeGensymRenaming (Namectx : Typectx.TYPECTX) :
   INJECTIVE_RENAMING with module Namectx = Namectx = struct
   module Namectx = Namectx
@@ -207,7 +203,6 @@ module MakeDeBruijnWeakening (Namectx : Typectx.TYPECTX_LIST) :
     if is_in_dom renam i then i + renam.offset else raise Not_found
 end
 
-(* Weakenings over unit names: the contexts alone. *)
 module MakeUnitWeakening
     (Namectx : Typectx.TYPECTX with type Names.name = unit) :
   WEAKENING with module Namectx = Namectx = struct
@@ -240,8 +235,8 @@ module MakeUnitWeakening
   let lookup _renam () = ()
 end
 
-(* Injective renamings over any weakening, as a sparse map; the weakening
-   provides the level arithmetic. *)
+(* Injective renamings over any weakening, as a map; the weakening provides
+   the level arithmetic. *)
 module MakeInjectiveRenaming (Weakening : WEAKENING) :
   INJECTIVE_RENAMING with module Namectx = Weakening.Namectx = struct
   module Namectx = Weakening.Namectx
@@ -282,7 +277,7 @@ module MakeInjectiveRenaming (Weakening : WEAKENING) :
   let dom renam = renam.dom
   let im renam = renam.im
 
-  (* Display hints are not part of a typing context's semantics. *)
+  (* We do not compare the strings associated to names *)
   let equal_context namectx1 namectx2 =
     Namectx.to_pmap namectx1 = Namectx.to_pmap namectx2
 
@@ -330,12 +325,11 @@ module MakeInjectiveRenaming (Weakening : WEAKENING) :
     let map = Util.Pmap.list_to_pmap (List.rev map_entries) in
     { map; dom; im= context }
 
-  (* The names of the second domain are read through its weakening into the
-     concatenation of the two domains. *)
   let copairing renam1 renam2 =
     assert (equal_context renam1.im renam2.im);
     let dom = Namectx.concat renam1.dom renam2.dom in
     let shift = Weakening.weak_r renam2.dom renam1.dom in
+    (* shift : Δ₂ → Δ₁ + Δ₂ *)
     let map2 =
       Util.Pmap.list_to_pmap
       @@ List.map
@@ -366,7 +360,6 @@ module MakeInjectiveRenaming (Weakening : WEAKENING) :
     { map; dom; im }
 end
 
-(* Injective renamings over an aggregate context, componentwise. *)
 module AggregateInjectiveRenaming
     (Renam1 : INJECTIVE_RENAMING)
     (Renam2 : INJECTIVE_RENAMING)

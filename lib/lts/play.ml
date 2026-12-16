@@ -1,17 +1,17 @@
 (* Paths in a typing LTS, indexed by the status of their initial and final
-   positions; a play is a Player-ending path from a passive position. *)
+   positions. Plays are the paths from a passive position to a passive one. *)
 
 module Make (TypingLTS : Typing.LTS) : sig
   type player_turn
   type opponent_turn
 
-  (* A status is the pair of who is to move and who is not, so that the dual
-     swaps it. *)
+  (* The first component is the player whose turn it is, so that duality swaps
+     the two components. *)
   type active = player_turn * opponent_turn
   type passive = opponent_turn * player_turn
   type _ status = Active : active status | Passive : passive status
 
-  (* Both the weakening and the target are derived by check_move. *)
+  (* weakening and target are the results of check_move *)
   type step = {
     move: TypingLTS.Moves.move;
     weakening: TypingLTS.Moves.Renaming.t;
@@ -28,7 +28,7 @@ module Make (TypingLTS : Typing.LTS) : sig
     TypingLTS.Moves.pol_move list ->
     's any_end
 
-  (* Nonempty. *)
+  (* We suppose that the list is not empty and ends with a Player move *)
   val actions_list_to_play :
     TypingLTS.position -> TypingLTS.Moves.pol_move list -> t
 
@@ -41,13 +41,13 @@ module Make (TypingLTS : Typing.LTS) : sig
   val extend_by_player_move :
     ('s, active) path -> TypingLTS.Moves.move -> ('s, passive) path
 
-  (* None on the empty path. *)
+  (* drop_last_move returns None on the empty path *)
   val drop_last_move : ('s, active) path -> ('s, passive) path option
 
-  (* The same moves read by the other participant from [position], whose
-     Player context is this path's Opponent context and whose Opponent
-     context extends its Player context; None when a move does not type
-     there. *)
+  (* dual Γₓ p returns the path p seen by the other player from the position Γₓ,
+     or None when one of its moves is not well-typed.
+     We suppose that the Player context of Γₓ is the Opponent context of p,
+     and that its Opponent context extends the Player context of p. *)
   val dual :
     TypingLTS.position ->
     ('a * 'b, 'c * 'd) path ->
@@ -56,7 +56,7 @@ end = struct
   module Moves = TypingLTS.Moves
   module Namectx = Moves.Renaming.Namectx
 
-  (* Two closed types, so that the two statuses are known to differ. *)
+  (* These types must be incompatible, so that active and passive differ *)
   type player_turn = [ `Player_turn ]
   type opponent_turn = [ `Opponent_turn ]
   type active = player_turn * opponent_turn
@@ -181,9 +181,7 @@ end = struct
   let drop_last_move path =
     Option.map (fun steps -> { path with steps }) (drop_last_step path.steps)
 
-  (* The inclusion maps this path's Player names to the other participant's
-     Opponent names, extended at each Player move by its fresh names on both
-     sides. *)
+  (* inclusion maps Player names of the path to Opponent names of the dual *)
   let rec dual_steps : type a b c d.
       TypingLTS.position ->
       (Namectx.Names.name, Namectx.Names.name) Util.Pmap.pmap ->

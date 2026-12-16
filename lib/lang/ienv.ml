@@ -28,7 +28,7 @@ module type IENV = sig
   (* Taking  ρ : Γ' ↪ Γ and γ : Γ → Δ, restrict ρ γ : Γ' → Δ *)
   val restrict : Renaming.t -> t -> t
 
-  (* Taking γ₁ : Γ₁ → Δ₁ and γ₂ : Γ₂ → Δ₂, pairing γ₁ γ₂ : (Γ₁ + Γ₂) → (Δ₁ + Δ₂)  *)
+  (* Taking γ₁ : Γ₁ → Δ₁ and γ₂ : Γ₂ → Δ₂, tensor γ₁ γ₂ : (Γ₁ + Γ₂) → (Δ₁ + Δ₂)  *)
   val tensor : t -> t -> t
   val lookup_exn : t -> Renaming.Namectx.Names.name -> value
 
@@ -89,7 +89,7 @@ struct
 
   let copairing ienv1 ienv2 =
     assert (ienv1.im = ienv2.im);
-    (* The second map's de Bruijn levels shift along Γ₂ ↪ Γ₁ + Γ₂. *)
+    (* coproj_r : Γ₂ → Γ₁ + Γ₂ *)
     let coproj_r = Renaming.weak_r ienv2.dom ienv1.dom in
     {
       map=
@@ -144,7 +144,6 @@ struct
 
   let lookup_exn ienv nn = Util.Pmap.lookup_exn nn ienv.map
 
-  (* We do not check that nn is indeed the last name in the next function.*)
   let add_fresh ienv str ty value =
     let (nn, dom) = Renaming.Namectx.add_fresh ienv.dom str ty in
     let map = Util.Pmap.add (nn, value) ienv.map in
@@ -252,7 +251,6 @@ struct
       List.map (fun (str, v) -> (str, Value.renam_act renam v)) ienv.map in
     { map; dom= ienv.dom; im= Renaming.im renam }
 
-  (* The thinning is monotone, so the kept entries stay in domain order. *)
   let restrict thinning ienv =
     let dom = Renaming.dom thinning in
     let map =
@@ -322,7 +320,7 @@ module Make_Stack
   let embed_renaming _renam =
     failwith "Embed renaming is impossible for stacks. Please report."
 
-  (* ienv2 goes on top of ienv1. *)
+  (* We put ienv2 on top of ienv1 ! *)
   let copairing ienv1 ienv2 =
     assert (ienv1.im = ienv2.im);
     {
@@ -342,7 +340,7 @@ module Make_Stack
     let stack = List.map (Value.renam_act renam) ienv.stack in
     { stack; dom= ienv.dom; im= Renaming.im renam }
 
-  (* Evaluation contexts have no identity, so the most recent ones are kept. *)
+  (* We only keep the evaluation contexts that are on top of the stack *)
   let restrict thinning ienv =
     let dom = Renaming.dom thinning in
     let size = List.length (Renaming.Namectx.get_names dom) in

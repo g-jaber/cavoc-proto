@@ -18,8 +18,8 @@ module Restriction
   module Moves = TypingLTS.Moves
   module ViewFunction = Lts.View_function.Make (A_nf) (TypingLTS) (ExtraMemory)
 
-  (* The Opponent initial move is not recorded: the recording starts at the
-     position after it. *)
+  (* Initial is the configuration before the initial move of Opponent,
+     which is not recorded *)
   type conf =
     | Initial
     | Active of ViewFunction.recording

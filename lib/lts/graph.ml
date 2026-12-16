@@ -121,8 +121,6 @@ module Make (UserMonad : Util.Monad.MONAD) (IntLTS : Strategy.LTS) :
     let* graph = get () in
     set { graph with edges= edge :: graph.edges }
 
-  (* The computation of the graph is always called on an active state*)
-  (* TODO: Why ? *)
   let rec compute_graph_monad ~show_move ~show_conf ~show_moves_list ~get_move =
     function
     | (IntLTS.Active act_conf, _) as _act_state -> begin

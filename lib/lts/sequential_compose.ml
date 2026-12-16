@@ -19,11 +19,11 @@ module Make
     | ExternalMove of G'.Moves.pol_move
     | SyncMove of G.Moves.pol_move
 
-  (* The identity from the concatenation of the two sides of a pair. *)
+  (* The identity over the concatenated name contexts of two positions *)
   val identity_renaming : G.position * G.position -> renaming
 
-  (* The client over (client_position, shared_position), the module over
-     (shared_position, module_position). *)
+  (* The client is over client_position ⊸ shared_position,
+     and the module over shared_position ⊸ module_position. *)
   val initial_pconf :
     G'.store_ctx ->
     client_pconf:S1.passive_conf ->
@@ -81,7 +81,7 @@ end = struct
     | SyncMove move ->
         Parallel.string_of_comp_move_from aconf.act (Parallel.SyncMove move)
 
-  (* One step of the parallel composition, joined. *)
+  (* Contrary to p_trans, par_p_trans also returns the synchronization moves *)
   let par_p_trans aconf =
     let open EvalMonad in
     let* (cm, next) = Parallel.par_p_trans aconf.act in

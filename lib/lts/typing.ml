@@ -24,30 +24,30 @@ module type LTS = sig
   val string_of_position : position -> string
   val pp_position : Format.formatter -> position -> unit
 
-  (* Every transition returns, with the target position, the weakening of
-     the local context of the move. *)
-
-  (* generate_moves Γₓ dir returns all the pairs (m, Γₓ') such that m has
-     direction dir and there exists a name context Δ for the free names of m
-     with Γₓ ⊢ m ▷ Δ and Γₓ' = Γₓ + Δ, using the branching monad. *)
-  (* A position need not record whose turn it is, so the direction is
-     supplied. *)
+  (* generate_moves Γₓ dir returns
+     all the triples (m,ρ,Γₓ') with m of direction dir such that
+     there exists a name context Δ for the names introduced by m such that
+     Γₓ ⊢ m ▷ Δ, with ρ the weakening of Δ into Γₓ', and Γₓ' is equal to
+     Γₓ + Δ where the linear resources of Γₓ used by m have been removed.
+     It uses the branching monad from BranchMonad to do so. *)
   val generate_moves :
     position ->
     Moves.direction ->
     (Moves.pol_move * Moves.Renaming.t * position) BranchMonad.m
 
-  (* check_move Γₓ m returns None when m is not well-typed at Γₓ; the subject
-     of m is assumed to be a name of Γₓ. *)
+  (* check_move Γₓ m returns Some (ρ,Γₓ'), defined as for generate_moves,
+     when there exists a name context Δ such that Γₓ ⊢ m ▷ Δ.
+     It returns None when m is not well-typed.
+     We suppose that the subject of m is a name of Γₓ. *)
   val check_move :
     position -> Moves.pol_move -> (Moves.Renaming.t * position) option
 
-  (* trigger_move extends the position by m without type checking it. *)
+  (* trigger_move Γₓ m returns (ρ,Γₓ + Δ) without type checking m *)
   val trigger_move : position -> Moves.pol_move -> Moves.Renaming.t * position
 end
 
-(* The dual of a typing LTS: the same positions with the two contexts read
-   swapped, and every move switched. *)
+(* The dual of a typing LTS is obtained by swapping the two name contexts
+   and the direction of the moves. *)
 module Dual (T : LTS) :
   LTS
     with module Moves = T.Moves
@@ -65,7 +65,6 @@ module Dual (T : LTS) :
   let get_namectxP = T.get_namectxO
   let get_storectx = T.get_storectx
 
-  (* The dual's active position is T's passive one, contexts exchanged. *)
   let init_act_pos storectx namectxP namectxO =
     T.init_pas_pos storectx namectxO namectxP
 
@@ -88,8 +87,7 @@ module Dual (T : LTS) :
   let trigger_move pos move = T.trigger_move pos (Moves.switch_direction move)
 end
 
-(* The tensor of two typing LTS: positions are pairs, and a move is a move
-   of either, played there while the other position stays. *)
+(* The tensor of two typing LTS, where each move is played in one of the two. *)
 module Tensor (T1 : LTS) (T2 : LTS with module BranchMonad = T1.BranchMonad) :
   LTS
     with module Moves = Moves.Tensor(T1.Moves)(T2.Moves)
@@ -132,8 +130,7 @@ module Tensor (T1 : LTS) (T2 : LTS with module BranchMonad = T1.BranchMonad) :
     | Moves.Input -> T2.Moves.Input
     | Moves.Output -> T2.Moves.Output
 
-  (* The side a move is not played in contributes the empty weakening into
-     its context of the move's polarity. *)
+  (* The weakening ∅ → Γ for the side where the move is not played *)
   let empty_weakening1 pos1 = function
     | Moves.Input ->
         T1.Moves.Renaming.weak_r T1.Moves.Renaming.Namectx.empty
@@ -188,13 +185,12 @@ module Tensor (T1 : LTS) (T2 : LTS with module BranchMonad = T1.BranchMonad) :
         ((empty_weakening1 pos1 dir, weakening2), (pos1, pos2'))
 end
 
-(* T1 ⊸ T2 = T1 ⊗ T2^⊥: the Proponent context of (p1, p2) pairs p1's
-   Proponent context with p2's Opponent context. *)
+(* T1 ⊸ T2 is defined as T1 ⊗ T2^⊥ *)
 module Lollipop (T1 : LTS) (T2 : LTS with module BranchMonad = T1.BranchMonad) =
   Tensor (T1) (Dual (T2))
 
-(* A renaming ρ : p ↪ q between two positions, one renaming per polarity,
-   contravariant on the Opponent side. *)
+(* Taking two positions p = (Γₚ,Γₒ) and q = (Γₚ',Γₒ'), a polarized renaming
+   from p to q is formed by two renamings Γₚ → Γₚ' and Γₒ' → Γₒ. *)
 module Polarized_renaming (Moves : Moves.POLMOVES) = struct
   module Renaming = Moves.Renaming
   module Names = Renaming.Namectx.Names
@@ -204,7 +200,8 @@ module Polarized_renaming (Moves : Moves.POLMOVES) = struct
   let identity namectxP namectxO =
     { proponent= Renaming.id namectxP; opponent= Renaming.id namectxO }
 
-  (* An Input move at p read at q, an Output move at q read at p. *)
+  (* Taking ρ from p to q, rename_move ρ sends the Input moves of p to moves
+     of q, and the Output moves of q to moves of p. *)
   let rename_move renaming ((dir, move) : Moves.pol_move) : Moves.pol_move =
     let renaming =
       match dir with
@@ -220,7 +217,8 @@ module Polarized_renaming (Moves : Moves.POLMOVES) = struct
              ^ " is outside the renaming."))
         move )
 
-  (* The renaming of the contexts the names a move introduces land in. *)
+  (* update_introduced ρ dir f applies f to the component of ρ for the names
+     introduced by the moves of direction dir. *)
   let update_introduced renaming dir f =
     match dir with
     | Moves.Input -> { renaming with opponent= f renaming.opponent }
@@ -238,8 +236,8 @@ module Polarized_renaming (Moves : Moves.POLMOVES) = struct
       ]
 end
 
-(* The concatenation of the two sides of a position of T ⊸ T, with the
-   reading of moves across it. *)
+(* This module represents the positions and the moves of T ⊸ T
+   over the concatenation of the name contexts of the two sides. *)
 module Concatenation (T : LTS) = struct
   module Lollipop = Lollipop (T) (T)
   module Renaming = T.Moves.Renaming
@@ -250,12 +248,12 @@ module Concatenation (T : LTS) = struct
   let get_namectxP position = concat (Lollipop.get_namectxP position)
   let get_namectxO position = concat (Lollipop.get_namectxO position)
 
-  (* The context of T ⊸ T the subject of a move lives in. *)
   let subject_namectx position = function
     | T.Moves.Input -> Lollipop.get_namectxP position
     | T.Moves.Output -> Lollipop.get_namectxO position
 
-  (* A tagged move read at the concatenation. *)
+  (* join_move sends a move of T ⊸ T to a move over the concatenated contexts,
+     and split_move is its inverse. *)
   let join_move position ((dir, tagged) : Lollipop.Moves.pol_move) :
       T.Moves.pol_move =
     let (namectx_l, namectx_r) = subject_namectx position dir in
@@ -270,7 +268,6 @@ module Concatenation (T : LTS) = struct
             (Renaming.lookup (Renaming.weak_r namectx_r namectx_l))
             move )
 
-  (* A move at the concatenation tagged by the side of its subject. *)
   let split_move position ((dir, move) : T.Moves.pol_move) :
       Lollipop.Moves.pol_move =
     let (namectx_l, namectx_r) = subject_namectx position dir in
@@ -288,12 +285,12 @@ module Concatenation (T : LTS) = struct
     | Some _ -> (dir, Either.Left (through weak_l))
     | None -> (dir, Either.Right (through weak_r))
 
-  (* ρ ⊕ id Δ after a tagged move introduced Δ, Δ permuted to its side on
-     the end of ρ that is the concatenation, the domain or the codomain. *)
+  (* Taking ρ a renaming from (or to) Γ₁ + Γ₂, extend_renaming returns ρ ⊕ id Δ
+     with Δ the names introduced by the move,
+     permuted with Γ₂ when the move is played on the left.
+     concatenated_domain is true when Γ₁ + Γ₂ is the domain of ρ. *)
   let extend_renaming concatenated_domain position
       ((dir, tagged) : Lollipop.Moves.pol_move) renaming =
-    (* The names a move introduces land in the context of the other
-       polarity. *)
     let (namectx_l, namectx_r) =
       match dir with
       | T.Moves.Input -> Lollipop.get_namectxO position

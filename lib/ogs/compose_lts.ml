@@ -1,5 +1,4 @@
-(* The sequential composition of two OGS components from source: the
-   module implements the signature the client is written against. *)
+(* The sequential composition of a module with a client using its signature *)
 
 module type COMPOSITION_WITH_INIT = sig
   include Lts.Strategy.LTS
@@ -10,8 +9,8 @@ module type COMPOSITION_WITH_INIT = sig
   val string_of_comp_move_from : active_conf -> comp_move -> string
   val par_p_trans : active_conf -> (comp_move * conf) EvalMonad.m
 
-  (* [imported_sig] is a second lexing buffer on the module's signature,
-     read as the client's imports. *)
+  (* module_sig and imported_sig are two lexing buffers over the signature of
+     the module, since parsing consumes its buffer *)
   val lexing_init_pconf :
     module_implem:Lexing.lexbuf ->
     module_sig:Lexing.lexbuf ->

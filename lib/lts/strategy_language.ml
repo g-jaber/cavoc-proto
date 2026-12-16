@@ -1,11 +1,8 @@
-(* A strategy run as an interactive language over the abstract normal forms
-   of the language it was built over: the term is the pending move, the store
-   the strategy with its run's state. *)
-(* The transparent copattern is what lets the machine of the underlying typing
-   LTS run this language with no wrapping layer. *)
+(* This file provides a functor to represent a strategy as a module of type
+   Interactive.LANG, where the store contains the strategy. *)
 
-(* What a strategy supplies to the machine: its run state, what the
-   environment binds each Player name to, and how it answers. *)
+(* t is the type of the states of the strategy, and value the type of what
+   the interactive environment associates to Player names. *)
 module type STRATEGY = sig
   module TypingLTS : Typing.LTS
 
@@ -19,18 +16,18 @@ module type STRATEGY = sig
   val pp_value : Format.formatter -> value -> unit
   val value_to_yojson : value -> Yojson.Safe.t
 
-  (* The values of the names the initial move introduces, in the ambient
-     Opponent context. *)
+  (* initial_values s Γₒ Δ returns the values associated to the names Δ
+     introduced by the initial move *)
   val initial_values :
     t ->
     TypingLTS.Moves.Renaming.Namectx.t ->
     TypingLTS.Moves.Renaming.Namectx.t ->
     value list
 
-  (* The answer to an Opponent move, given the weakening of its local context
-     and the value its subject is bound to.
-     The function provides the Player move in the ambient
-     contexts, the values of the names it introduces, and the strategy after it. *)
+  (* answer s v Γₒ ρ m returns the Player move answering to the Opponent move m,
+     with the values associated to the names it introduces and the new state.
+     v is the value associated to the subject of m,
+     and ρ the weakening of its local context. *)
   val answer :
     t ->
     value ->
@@ -55,8 +52,7 @@ module Make
          and type abstract_normal_form = A_nf.abstract_normal_form)
     (EvalMonad : Util.Monad.RUNNABLE) =
 struct
-  (* The abstract normal forms of LANG are the underlying language's, the
-     environments are not, hence the substitution. *)
+  (* We take the abstract normal forms of A_nf, but not its environments *)
   include (
     A_nf :
       Lang.Interactive.A_NF
@@ -69,8 +65,6 @@ struct
   module BranchMonad = TypingLTS.BranchMonad
   module Storectx = A_nf.Storectx
 
-  (* The machine consumes only copairing, dom, im and empty of γ, never
-     embed_name. *)
   module IEnv =
     Lang.Ienv.Make_PMAP
       (Renaming)
@@ -101,15 +95,13 @@ struct
   let disclose_all = Fun.id
   let complete_abstract_store _ = Fun.id
 
-  (* The pending move [concretize_a_nf] packages for eval, which receives no
-     environment: either an Opponent move with the value of its subject, or
-     the initial move the strategy opens with. *)
+  (* The Opponent move to answer to, or the initial move of the strategy *)
   type pending_move =
     | OpponentMove of {
         move: Moves.move;
         weakening: Renaming.t;
         namectxP: Renaming.Namectx.t;
-            (* the Player context then, for printing *)
+            (* only used for printing *)
         subject_value: Strategy.value;
       }
     | InitialMove of Moves.move
@@ -166,8 +158,7 @@ struct
                 { store with strategy } )
       end
 
-  (* Accepting an Opponent move extends the environment's image, where the
-     machine reads the current Γ_O. *)
+  (* We have ienv : Γₚ → Γₒ and we return an environment Γₚ → Γₒ + Δ *)
   let concretize_a_nf store ienv (a_nf, weakening) =
     let move = (a_nf, Renaming.dom weakening) in
     ( ( OpponentMove

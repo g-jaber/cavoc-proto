@@ -1,9 +1,7 @@
 (* This functor transform a module OpLang of signature Language.WITHAVAL_INOUT
    into a module of signature Language.WITHAVAL_NEG.
    This is done by introducing named terms and named evaluation contexts,
-   and by embedding named evaluation contexts in values.
-   MakeCompBase is left unsealed for Definability.MakeComp to include;
-   MakeComp is its sealed alias. *)
+   and by embedding named evaluation contexts in values. *)
 module MakeCompBase (OpLang : Language.WITHAVAL_INOUT) () = struct
   module EvalMonad = OpLang.EvalMonad
   open EvalMonad
@@ -534,7 +532,6 @@ module MakeCompBase (OpLang : Language.WITHAVAL_INOUT) () = struct
           GPackOut (tname_l, value, cn)
       | _ -> failwith "Ill-typed interactive abstract value. Please report."
 
-    (* The value stored at a location is never paired with a continuation. *)
     let oplang_value = function
       | AVal aval -> aval
       | APair _ | APack _ ->

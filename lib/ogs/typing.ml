@@ -86,8 +86,7 @@ module Make (IntLang : Lang.Interactive.LANG) :
     let weakening = local_context_weakening pos dir lnamectx in
     let storectx = IntLang.store_ctx_of_a_nf a_nf in
     match dir with
-    (* A Proponent move is typed with the two contexts swapped, like its
-       generation. *)
+    (* We swap the two name contexts for Proponent moves *)
     | Moves.Output -> begin
         match
           IntLang.type_check_a_nf pos.storectx pos.namectxO pos.namectxP

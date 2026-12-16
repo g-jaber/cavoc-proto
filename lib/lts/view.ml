@@ -1,7 +1,4 @@
-(* A view is an order-preserving inclusion of the names visible in it into
-   the participant's current context. *)
-(* Its domain gives the canonical view-local levels, its image their meaning
-   in that context. *)
+(* A view is a thinning Δ ↪ Γ, with Δ the visible names of Γ *)
 
 module Make (Thinning : Lang.Renaming.THINNING) = struct
   module Namectx = Thinning.Namectx
@@ -22,18 +19,15 @@ module Make (Thinning : Lang.Renaming.THINNING) = struct
         ("support", `List (List.map Namectx.Names.name_to_yojson (support view)));
       ]
 
-  (* The view's visible names read in [context]: the view post-composed with
-     the inclusion of its image into [context]. *)
-  (* Its domain is rebuilt from [context], so display hints may differ between
-     the two. *)
+  (* transport_to_context ρ Γ returns the view over Γ with the names of ρ *)
   let transport_to_context view context =
     Thinning.of_support context (support view)
 
   let extend_visible_support view fresh =
     Thinning.of_support (Thinning.im view) (support view @ fresh)
 
-  (* The view map records, at each name, the view of the other participant
-     current when the name was introduced. *)
+  (* The view map associates to each name the view available when it was
+     introduced. *)
   type view_map = (Namectx.Names.name, Thinning.t) Util.Pmap.pmap
 
   let pp_view_map fmt view_map =

@@ -66,8 +66,7 @@ end = struct
 
   let p_trans (act_conf : active_conf) =
     let open EvalMonad in
-    (* γ : Γₚ → Γₒ, substitution convention: dom = the P-names γ defines,
-       im = the O-names its values may mention. *)
+    (* We have ienv : Γₚ → Γₒ *)
     let namectxO = Lang.IEnv.im act_conf.ienv in
     let* ((a_nf, lnamectx, _storectx_discl), ienv, store) =
       Lang.eval (act_conf.opconf, namectxO, TypingLTS.get_storectx act_conf.pos)
@@ -75,8 +74,7 @@ end = struct
     let move = (TypingLTS.Moves.Output, (a_nf, lnamectx)) in
     let (_, pos) = TypingLTS.trigger_move act_conf.pos move in
     let ienv = Lang.IEnv.copairing act_conf.ienv ienv in
-    (* The weakening of the move and the ienv-domain extension performed by
-       copairing must agree, up to display hints. *)
+    (* We check that trigger_move and copairing extend Γₚ in the same way *)
     assert (
       TypingLTS.Moves.Renaming.Namectx.to_pmap (TypingLTS.get_namectxP pos)
       = TypingLTS.Moves.Renaming.Namectx.to_pmap (Lang.IEnv.dom ienv));

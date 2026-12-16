@@ -1,27 +1,19 @@
 (** The [Interactive_build] module contains the main interaction loop of the
     prototype. *)
 
-(** What the user did when the interaction loop asked them to act.
-
-    The user may always leave the game rather than answer, so every callback
-    that consults the user returns a [user_action]. Quitting is thus part of the
-    interface of the loop. *)
+(** The answer of the user to a callback of the interaction loop. *)
 type 'a user_action =
-  | Chose of 'a  (** The user answered the question that was asked. *)
-  | Quit  (** The user left the game, and the interaction must stop. *)
+  | Chose of 'a
+  | Quit  (** The user has left the game. *)
 
-(** Why the interaction loop stopped. *)
+(** The reason why the interaction has stopped. *)
 type outcome =
   | Prop_stopped  (** Proponent (i.e. the module) has stopped playing. *)
-  | Prop_diverges  (** The program diverges. *)
-  | User_quit  (** Opponent (i.e. the user) left the game. *)
+  | Prop_diverges
+  | User_quit  (** Opponent (i.e. the user) has left the game. *)
 
 val string_of_outcome : outcome -> string
-(** A description of [outcome], to be shown to the user. *)
 
-(** Which side played a move: the module (Proponent, on an Active configuration)
-    or the user (Opponent, on a Passive one). Passed to [show_move] so a
-    front-end can distinguish the two, e.g. by colour. *)
 type player = Proponent | Opponent
 
 module type IBUILD = sig
@@ -33,15 +25,13 @@ module type IBUILD = sig
   type conf
 
   type pol_move
-  (** The moves the loop plays, reported to [record_move]. *)
 
   val interactive_build :
     ?record_move:(pol_move -> unit) ->
     show_move:(player -> string -> unit) ->
     show_conf:(Yojson.Safe.t -> unit) ->
     show_moves_list:(Yojson.Safe.t list -> unit) ->
-    (* the argument of get_move is the
-    number of moves *)
+    (* the argument of get_move is the index of the last move *)
     get_move:(int -> int user_action UserMonad.m) ->
     conf ->
     outcome UserMonad.m
@@ -59,10 +49,9 @@ module type IBUILD = sig
         returns the move choosen by the user, or {!constructor:Quit} if they
         chose to leave the game instead.
       @param record_move
-        receives every move played, of either polarity, in chronological order:
-        the play as it is being built.
+        called on each move of the play, in order.
 
-      @return Why the interaction stopped *)
+      @return the reason why the interaction has stopped. *)
 end
 
 (** [RUN_LTS] is used by {!module: Make} to signify that it accepts any
@@ -71,9 +60,7 @@ end
     {{!type: Strategy.LTS.passive_conf}passive configurations}.
 
     Since resolving non-determinism may require some action of the user, the
-    monad {!module: RUN_LTS.UserMonad} is required. For the same reason [choose]
-    returns a {!type: user_action}: asking the user which configuration to keep
-    is another point at which they may leave the game.
+    monad {!module: RUN_LTS.UserMonad} is required.
 
     See {!val: Strategy.LTS.p_trans} See {!module: IBUILD.UserMonad} *)
 module type RUN_LTS = sig

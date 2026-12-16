@@ -1,5 +1,6 @@
 (* The parallel composition of a strategy over G1 ⊸ G2 with a strategy over
-   G2 ⊸ G3 into a strategy over G1 ⊸ G3. *)
+   G2 ⊸ G3, that gives a strategy over G1 ⊸ G3.
+   At most one of the two is active at a time. *)
 module Make
     (G1 : Typing.LTS)
     (G2 : Typing.LTS with module BranchMonad = G1.BranchMonad)
@@ -9,7 +10,6 @@ module Make
       Strategy.LTS
         with module TypingLTS = Typing.Lollipop(G2)(G3)
          and module EvalMonad = S1.EvalMonad) : sig
-  (* The configurations are those of the tensor of the two strategies. *)
   type active_conf =
     | ActiveLeft of S1.active_conf * S2.passive_conf
     | ActiveRight of S1.passive_conf * S2.active_conf
@@ -53,7 +53,6 @@ end = struct
   let string_of_passive_conf = Tensor.string_of_passive_conf
   let equiv_act_conf = Tensor.equiv_act_conf
 
-  (* The composite's position and G2's, read off the tensor's. *)
   let composite_position ((pos1, _), (_, pos3)) = (pos1, pos3)
   let middle_position ((_, pos2), _) = pos2
   let get_active_pos aconf = composite_position (Tensor.get_active_pos aconf)
@@ -81,8 +80,7 @@ end = struct
         let (weakening, _) = G2.trigger_move position sync in
         G2.Moves.string_of_move_in ~show_name weakening move
 
-  (* A synchronization handed to the other strategy as its Input move in
-     G2; both copies of the position of G2 take the same move. *)
+  (* A move over G2 played by one strategy is an Input move for the other one *)
   let synchronize sync = function
     | None ->
         failwith
@@ -110,7 +108,8 @@ end = struct
              (Tensor.o_trans pconf
                 (Tensor.TypingLTS.Moves.Input, Either.Left (Either.Right move2))))
 
-  (* Infinite chattering is divergence of the composite. *)
+  (* Beware that p_trans does not terminate when the two strategies synchronize
+     forever *)
   let rec p_trans aconf =
     let open EvalMonad in
     let* (cm, next) = par_p_trans aconf in

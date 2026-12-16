@@ -42,9 +42,8 @@ module type AVAL = sig
   val names_of_abstract_val : abstract_val -> name list
   val labels_of_abstract_val : abstract_val -> label list
 
-  (* fold_free_names_of_abstract_val f acc A folds f over the free names of A
-     — the names reused from the ambient context — skipping the bound names,
-     which are local to the move introducing A. *)
+  (* The free names of A are the ones that already belong to the name contexts,
+     while its bound names are the fresh names introduced by A. *)
   val fold_free_names_of_abstract_val :
     ('a -> name -> 'a) -> 'a -> abstract_val -> 'a
 
@@ -58,40 +57,37 @@ module type AVAL = sig
       - an abstract value A for the observable part,
       - a typed interactive environment γ for the negative part.
     The type τ is needed to guide this abstracting process for polymorphic languages. *)
-  (* A location of V already disclosed in µ is abstracted as ALocFree of its
-     location name; one not yet disclosed is disclosed by the move, at the
-     location name fresh for Σ, and abstracted as ALocBound. *)
+  (* The locations of V that are not yet disclosed in μ become disclosed,
+     using fresh location names. *)
   val abstracting_value :
     value -> name_ctx -> store -> typ -> abstract_val * interactive_env * store
 
-  (* abstracting_store γ µ values extends values with the abstracted value
-     of every disclosed location it does not cover, to a fixpoint since a
-     stored value may disclose locations; their fresh names extend γ. *)
+  (* abstracting_store γ μ values completes values with the abstract values of
+     the other locations disclosed by μ.
+     This is an iterative process, since these values might disclose new locations. *)
   val abstracting_store :
     interactive_env ->
     store ->
     abstract_val list ->
     abstract_val list * interactive_env * store
 
-  (* subst_pnames γ µ τ A replaces the names of γ in A, read at the type τ, by
-     their values and its location names by their locations in µ. *)
+  (* subst_pnames γ μ τ A returns the value A{γ}, where the location names of A
+     are replaced by their locations in μ. *)
   val subst_pnames : interactive_env -> store -> typ -> abstract_val -> value
 
-  (* concretize_store γ µ Σ' values allocates the locations of Σ' absent from
-     µ, then writes the values of the locations of Σ' in µ. *)
+  (* concretize_store γ μ Σ values updates μ with values, after allocating
+     the locations of Σ that are not yet disclosed in μ. *)
   val concretize_store :
     interactive_env -> store -> store_ctx -> abstract_val list -> store
 
-  (* rename A ρ instantiates the bound names of A along ρ : Δ → Γ+Δ. *)
+  (* Taking ρ : Δ → Γ + Δ, rename A ρ replaces the bound names of A using ρ *)
   val rename : abstract_val -> renaming -> abstract_val
 
-  (* The typing judgment Σ;Γ_P;Γ_O ⊢ A : τ ▷ Δ of an abstracted value, over both
-     name contexts of the position, Δ being the fresh names introduced by A. *)
-  (* A free polymorphic name is looked up at its type in Γ_P then in Γ_O; by
-     its kind exactly one of them can hold it. *)
-  (* The pair (Σ, Δ) the move has declared so far, given first, is returned
-     extended with what A binds, a bound name having to be the next one; None
-     when A is ill typed. *)
+  (* The typing judgment of an abstracted value Σ;Γ_P;Γ_O ⊢ A : τ ▷ Δ
+     extends the contexts Σ and Δ, provided as first arguments,
+     with the locations and the fresh names introduced by A.
+     It returns None when the type checking fails.
+     The contexts Γ_P and Γ_O are used to retrieve the existing polymorphic names. *)
   val type_check_abstract_val :
     store_ctx ->
     name_ctx ->
@@ -103,14 +99,11 @@ module type AVAL = sig
 
   module BranchMonad : Util.Monad.BRANCH
 
-  (* From the interactive name context Γ_P and a type τ,
+  (* From the store context Σ, the interactive name context Γ_P and a type τ,
      we generate all the possible pairs (A,Δ) such that
-     Γ_P;_ ⊢ A : τ ▷ Δ
-     The names introduced by A are de Bruijn levels of the locally built Δ,
-     given an ambient identity by the weakening Δ ↪ Γ_O + Δ that the machine
-     computes, so that we do not need to provide Γ_O. *)
-  (* The first two arguments are the pair (Σ, Δ) the move has declared so
-     far, returned extended. *)
+     Σ;Γ_P;_ ⊢ A : τ ▷ Δ
+     Names that appear in Δ are de Bruijn levels, so that we do not need to provide Γ_O.
+     The first two arguments are the contexts Σ and Δ to extend. *)
   val generate_abstract_val :
     store_ctx ->
     name_ctx ->
@@ -118,6 +111,6 @@ module type AVAL = sig
     typ ->
     (abstract_val * (store_ctx * name_ctx)) BranchMonad.m
 
-  (* Equivalence up to the discriminating power of the environment. *)
+  (* The stores are used to retrieve the constraints on symbolic values *)
   val is_equiv_abstract_val : store -> store -> abstract_val -> abstract_val -> bool
 end
