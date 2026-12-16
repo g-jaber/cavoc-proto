@@ -289,11 +289,14 @@ module MakeDefinabilityStack () = struct
   end
 end
 
-(* Innocence is enforced over the CPS moves only, the view function reading
-   continuations as names. *)
+(* Both innocence and open composition work only in CPS*)
 let check_innocence_in_cps kind =
   if kind.control = DirectStyle && List.mem Innocence kind.restrictions then
     failwith "Innocence is only enforced in CPS."
+
+let check_composition_in_cps kind =
+  if kind.control = DirectStyle then
+    failwith "Composition is only available in CPS."
 
 (* Direct style is intrinsically well-bracketed: well-bracketing needs no
    enforcement, and visibility is enforced by the stack-based LTS alone. *)
@@ -466,6 +469,7 @@ let build_concrete_lts kind : (module SINGLE_RESULT_LTS_WITH_CLIENT) =
 
 let build_compose_lts kind : (module SINGLE_RESULT_COMPOSITION_WITH_INIT) =
   check_innocence_in_cps kind;
+  check_composition_in_cps kind;
   let (module OpLang) = build_oplang kind in
   let (module IntLang) = build_intlang kind (module OpLang) in
   let module TypingLTS = Ogs.Typing.Make (IntLang) in

@@ -95,3 +95,10 @@ program does not have, so the two cannot be combined.
   $ cavoc-explore_cli -compose -program compose/module.ml compose/module.mli compose/client.ml compose/client.mli
   Error: composition applies to modules, not programs: it links them through the signature of the first, which a program does not have.
   [1]
+
+In direct style, a return does not name the side of the composition it is
+played on, so composition is only available in CPS.
+
+  $ cavoc-explore_cli -compose -no-cps compose/module.ml compose/module.mli compose/client.ml compose/client.mli
+  Fatal error: exception Failure("Composition is only available in CPS.")
+  [2]
