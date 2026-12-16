@@ -68,6 +68,7 @@ let get_move n =
   | Interrupted ->
       Moves_manager.clear_list ();
       Lwt.return Lts.Interactive_build.Quit
+  | Went_back -> Lwt.return Lts.Interactive_build.Back
   | Missing_buttons as choice ->
       let msg = string_of_move_choice choice in
       Ui_helpers.print_to_output ("Error: " ^ msg);
@@ -129,6 +130,7 @@ let choose_conf confs =
                  (nconf - 1));
             Lwt.fail (Failure "Configuration index out of range")
         | Interrupted -> Lwt.return Quit
+        | Went_back -> Lwt.return Back
         | Missing_buttons -> Lwt.return (Chose 0))
 
 module RunMultiLts (MultiLts : Lts_kind.MULTI_RESULT_LTS_WITH_INIT) = struct
@@ -198,7 +200,7 @@ let evaluate_composition kind_lts module_participant client_participant =
          ~imported_sig:
            (participant_lexbuf module_participant ~ext:".mli"
               module_participant.Editor_manager.signature_code)) in
-  let%lwt outcome = Driver.drive ~show_moves_list ~get_move init_conf in
+  let%lwt outcome = Driver.drive ~show_moves_list ~get_move [] 0 init_conf in
   report_interaction_end outcome
 
 (* The synthesis page, where only the first card's signature is read and both
@@ -216,8 +218,8 @@ let evaluate_synthesis participant =
       ~client_source:(fun () -> Arena.synthesize_client_source position played)
   in
   let%lwt outcome =
-    Driver.drive ~show_moves_list ~get_move ~show_play ~arena:position position
-      Arena.TypingLTS.Moves.Input [] in
+    Driver.drive ~show_moves_list ~get_move ~show_play ~arena:position []
+      position Arena.TypingLTS.Moves.Input [] in
   match outcome with
   | Lts.Interactive_build.Prop_stopped ->
       (* The arena, not a program, is what has run out of moves here. *)
@@ -278,8 +280,9 @@ let evaluate_code () =
         Synthesis_display.display_no_client
           "Client synthesis is not available in the symbolic setting.";
         let%lwt outcome =
-          IBuild.interactive_build ~show_move ~show_conf ~show_moves_list
-            ~get_move init_conf in
+          IBuild.interactive_build
+            ~undo_moves:Moves_manager.remove_last_moves ~show_move ~show_conf
+            ~show_moves_list ~get_move init_conf in
         report_interaction_end outcome)
       else
         let (module OGS_LTS) = Lts_kind.build_concrete_lts kind_lts in
@@ -292,22 +295,37 @@ let evaluate_code () =
        unchanged, the synthesis dropping the response it has not answered. *)
         let initial_position = OGS_LTS.get_passive_pos init_pconf in
         let recorded_moves = ref [] in
-        let record_move =
+        let refresh_synthesized_client =
           match OGS_LTS.synthesize_client_source with
           | None ->
               Synthesis_display.display_no_client
                 "Client synthesis is available in the CPS setting only.";
-              fun _ -> ()
+              fun () -> ()
           | Some synthesize_client_source ->
-              fun move ->
-                recorded_moves := move :: !recorded_moves;
-                if fst move = OGS_LTS.TypingLTS.Moves.Input then
-                  Synthesis_display.display_synthesized_client
-                    (fun () ->
-                      synthesize_client_source initial_position
-                        (List.rev !recorded_moves)) in
+              (* The client shown is the one of the play up to the user's last
+                 move. *)
+              let rec up_to_last_input = function
+                | (OGS_LTS.TypingLTS.Moves.Output, _) :: moves ->
+                    up_to_last_input moves
+                | moves -> moves in
+              fun () -> (
+                match up_to_last_input !recorded_moves with
+                | [] -> Synthesis_display.reset ()
+                | moves ->
+                    Synthesis_display.display_synthesized_client (fun () ->
+                        synthesize_client_source initial_position
+                          (List.rev moves))) in
+        let record_move move =
+          recorded_moves := move :: !recorded_moves;
+          if fst move = OGS_LTS.TypingLTS.Moves.Input then
+            refresh_synthesized_client () in
+        let undo_moves n =
+          Moves_manager.remove_last_moves n;
+          recorded_moves := List.filteri (fun i _ -> i >= n) !recorded_moves;
+          refresh_synthesized_client () in
 
         let%lwt outcome =
-          IBuild.interactive_build ~record_move ~show_move ~show_conf
-            ~show_moves_list ~get_move (OGS_LTS.Passive init_pconf) in
+          IBuild.interactive_build ~record_move ~undo_moves ~show_move
+            ~show_conf ~show_moves_list ~get_move (OGS_LTS.Passive init_pconf)
+        in
         report_interaction_end outcome

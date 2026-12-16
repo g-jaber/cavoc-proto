@@ -22,6 +22,7 @@ let idle_title = "Stop the current interaction before evaluating new code"
    state and routes every run-abandoning action through a click on it. *)
 let set_interaction_running running =
   Ui_helpers.set_button_enabled "stop-btn" running;
+  Ui_helpers.set_button_enabled "back-btn" running;
   Ui_helpers.set_button_enabled ~title:idle_title "submit" (not running);
   (* The LTS options only take effect at the next evaluation, so grey them out
      during a run. *)

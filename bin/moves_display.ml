@@ -8,7 +8,7 @@
 
    - render_choice_list: fills the panel with clickable rows; clicking a row
      plays it, focusing it previews it (on_focus)
-   - wait_choice: waits for the user to click a row, or Stop
+   - wait_choice: waits for the user to click a row, Stop or Back
    - generate_clickables / get_chosen_move: the move instance, with the
      subject highlight as its preview
 *)
@@ -207,7 +207,7 @@ let choice_id_of_row row =
 
 (* Waits for the user to answer the choice panel: a click on a row (Enter on
    a focused row is a click too) chooses it, a click on an interrupt button
-   abandons the interaction. *)
+   abandons the interaction, a click on Back takes back the user's last move. *)
 let wait_choice () =
   let open Interaction_signals in
   match Dom_html.getElementById_opt "moves-list" with
@@ -230,9 +230,14 @@ let wait_choice () =
                 Some
                   (Lwt_js_events.click btn >>= fun _ -> Lwt.return Interrupted))
           interrupt_buttons in
+      let back =
+        match Dom_html.getElementById_opt "back-btn" with
+        | None -> []
+        | Some btn -> [ Lwt_js_events.click btn >>= fun _ -> Lwt.return Went_back ]
+      in
       (* [pick] cancels the losing threads: without that, their click listeners
          pile up across rounds. *)
-      Lwt.pick (choices @ interrupts)
+      Lwt.pick (choices @ interrupts @ back)
 
 (* The move instance of the choice panel: rows labelled by the move's pretty
    form, previewed by highlighting its subject in the IEnv panel. *)

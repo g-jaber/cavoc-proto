@@ -25,9 +25,13 @@ module Drive (Arena : Lts_kind.SINGLE_RESULT_ARENA) = struct
 
   (* The direction is the one of the moves to offer, the arena starting
      passive. *)
-  let rec drive ~show_moves_list ~get_move ~show_play ~arena position direction
-      played =
+  (* previous_positions holds the positions where the user chose before, with
+     their direction and play, the most recent first. *)
+  let rec drive ~show_moves_list ~get_move ~show_play ~arena previous_positions
+      position direction played =
     let open Lts.Interactive_build in
+    let continue =
+      drive ~show_moves_list ~get_move ~show_play ~arena in
     (* The arena has no configuration beyond its position: it is what the
        Configuration tab and the play panel's readout show. *)
     let position_json = TypingLTS.position_to_yojson position in
@@ -52,21 +56,26 @@ module Drive (Arena : Lts_kind.SINGLE_RESULT_ARENA) = struct
         let%lwt chosen = get_move (List.length json_list - 1) in
         match chosen with
         | Quit -> Lwt.return User_quit
-        | Back ->
-            drive ~show_moves_list ~get_move ~show_play ~arena position direction
-              played
+        | Back -> (
+            match previous_positions with
+            | [] -> continue previous_positions position direction played
+            | (position, direction, played) :: previous_positions ->
+                Moves_manager.remove_last_moves 1;
+                show_play played;
+                continue previous_positions position direction played)
         | Chose chosen_index ->
             let (move, weakening, target) = List.nth generated chosen_index in
             Moves_manager.add_move (player_of move)
               (Moves.string_of_pol_move_in
                  ~show_name:(show_name_at position move)
                  weakening move);
+            let previous_positions =
+              (position, direction, played) :: previous_positions in
             let played = played @ [ move ] in
             show_play played;
             let direction =
               match direction with
               | Moves.Input -> Moves.Output
               | Moves.Output -> Moves.Input in
-            drive ~show_moves_list ~get_move ~show_play ~arena target direction
-              played)
+            continue previous_positions target direction played)
 end

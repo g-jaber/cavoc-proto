@@ -38,14 +38,15 @@ let chattering_setting () =
         Auto (Js.Optdef.case delay_ms (fun () -> 0.4) (fun ms -> ms /. 1000.)))
 
 (* Waits for the chattering control to release the next synchronization: the
-   delay in auto mode, the user in step mode, Stop interrupting either. *)
+   delay in auto mode, the user in step mode, Stop interrupting either and Back
+   going back to the user's last choice. *)
 (* The setting is re-read after every wait, so flipping the control takes
    effect on the very next synchronization. *)
 (* [rendered] is what keeps the pause from re-rendering on every re-read. *)
-let rec pace_chattering ?(rendered = false) () : [ `Play | `Interrupted ] Lwt.t
-    =
-  let stop_click result =
-    match Dom_html.getElementById_opt "stop-btn" with
+let rec pace_chattering ?(rendered = false) () :
+    [ `Play | `Interrupted | `Back ] Lwt.t =
+  let button_click button_id result =
+    match Dom_html.getElementById_opt button_id with
     | None -> []
     | Some button ->
         [
@@ -61,7 +62,8 @@ let rec pace_chattering ?(rendered = false) () : [ `Play | `Interrupted ] Lwt.t
         Lwt.pick
           ((let%lwt () = Lwt_js.sleep delay in
             Lwt.return `Play)
-          :: stop_click `Interrupted) in
+          :: (button_click "stop-btn" `Interrupted
+             @ button_click "back-btn" `Back)) in
       Lwt.return outcome
   | Step -> (
       if not rendered then
@@ -77,16 +79,17 @@ let rec pace_chattering ?(rendered = false) () : [ `Play | `Interrupted ] Lwt.t
               Lwt.return
                 (match chosen with
                 | Interaction_signals.Chosen _ -> `Play
+                | Interaction_signals.Went_back -> `Back
                 | Interaction_signals.Interrupted
                 | Interaction_signals.Missing_buttons ->
                     `Interrupted))
-          :: stop_click `Interrupted) in
+          :: button_click "stop-btn" `Interrupted) in
       match outcome with
       | `Recheck -> (
           match chattering_setting () with
           | Step -> pace_chattering ~rendered:true ()
           | Auto _ -> Lwt.return `Play)
-      | (`Play | `Interrupted) as decided -> Lwt.return decided)
+      | (`Play | `Interrupted | `Back) as decided -> Lwt.return decided)
 
 module Drive (Composition : Lts_kind.SINGLE_RESULT_COMPOSITION_WITH_INIT) =
 struct
@@ -97,9 +100,20 @@ struct
      branch split by the kind of comp_move. *)
   (* show_moves_list and get_move are Evaluate_code's own callbacks, so the
      choice panel behaves exactly as in single mode. *)
-  let rec drive ~show_moves_list ~get_move (conf : Composition.conf) :
-      Lts.Interactive_build.outcome Lwt.t =
+  (* previous_pas_confs holds the passive configurations where the user chose
+     before, the most recent first, each with the number of moves shown then;
+     moves_shown is the number of moves shown now. *)
+  let rec drive ~show_moves_list ~get_move previous_pas_confs moves_shown
+      (conf : Composition.conf) : Lts.Interactive_build.outcome Lwt.t =
     let open Lts.Interactive_build in
+    let continue = drive ~show_moves_list ~get_move in
+    let go_back () =
+      match previous_pas_confs with
+      | [] -> continue previous_pas_confs moves_shown conf
+      | (pconf, moves_shown_then) :: previous_pas_confs ->
+          Moves_manager.remove_last_moves (moves_shown - moves_shown_then);
+          continue previous_pas_confs moves_shown_then
+            (Composition.Passive pconf) in
     match conf with
     | Composition.Active aconf -> begin
         match Composition.EvalMonad.run (Composition.par_p_trans aconf) with
@@ -116,13 +130,14 @@ struct
               | `Interrupted ->
                   Moves_manager.clear_list ();
                   Lwt.return User_quit
+              | `Back -> go_back ()
               | `Play ->
                   Moves_manager.add_sync_move move_string;
-                  drive ~show_moves_list ~get_move next
+                  continue previous_pas_confs (moves_shown + 1) next
             end
             else begin
               Moves_manager.add_move Proponent move_string;
-              drive ~show_moves_list ~get_move next
+              continue previous_pas_confs (moves_shown + 1) next
             end
       end
     | Composition.Passive pconf -> (
@@ -150,12 +165,14 @@ struct
         let%lwt chosen = get_move (List.length json_list - 1) in
         match chosen with
         | Quit -> Lwt.return User_quit
-        | Back -> drive ~show_moves_list ~get_move conf
+        | Back -> go_back ()
         | Chose chosen_index ->
             let (input_move, aconf) = List.nth results_list chosen_index in
             let move_string =
               Composition.TypingLTS.Moves.string_of_pol_move_in ~show_name
                 (weakening_of input_move) input_move in
             Moves_manager.add_move Opponent move_string;
-            drive ~show_moves_list ~get_move (Composition.Active aconf))
+            continue
+              ((pconf, moves_shown) :: previous_pas_confs)
+              (moves_shown + 1) (Composition.Active aconf))
 end

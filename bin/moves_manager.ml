@@ -4,6 +4,7 @@
    Tracks and displays the history of execution steps:
    - previous_moves: List of moves chosen by the user
    - add_move: Records a new move and updates display
+   - remove_last_moves: Removes the most recent moves and updates display
    - flush_moves: Clears all moves for next evaluation
    - display_previous_moves: Updates the UI with move history
 
@@ -69,6 +70,11 @@ let add_move player move =
 (* A synchronization of the composition: a chip on the shared row. *)
 let add_sync_move move =
   previous_moves := (Shared, "trace-tau", move) :: !previous_moves;
+  display_previous_moves ()
+
+(* Removes the [n] most recent moves, when the user goes back. *)
+let remove_last_moves n =
+  previous_moves := List.filteri (fun i _ -> i >= n) !previous_moves;
   display_previous_moves ()
 
 let flush_moves () =

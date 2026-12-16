@@ -38,6 +38,7 @@ function cavocToolbarMarkup() {
       <span id="level-indicator" style="display: none;"></span>
       <button id="submit" class="tbtn tbtn-start">Start</button>
       <button id="stop-btn" class="tbtn">Stop</button>
+      <button id="back-btn" class="tbtn">Back</button>
       <div class="options-dropdown-container">
         <button id="options-btn" class="tbtn">Options &#9662;</button>
         <div id="options-menu" class="options-menu-content">
