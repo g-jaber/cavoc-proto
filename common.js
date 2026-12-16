@@ -59,6 +59,10 @@ function cavocToolbarMarkup() {
               <input type="checkbox" id="innocence-check">
               <label for="innocence-check">Innocence</label>
             </div>
+            <div class="option-item">
+              <input type="checkbox" id="exception-free-check">
+              <label for="exception-free-check">ExceptionFree</label>
+            </div>
             <hr class="option-rule">
             <div class="option-item">
               <input type="checkbox" id="symbolic-check">
