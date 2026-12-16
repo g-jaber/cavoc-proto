@@ -33,7 +33,7 @@ module type STORE = sig
 
   val infer_type_store : store -> Storectx.t
 
-  (* The store typing of the disclosed locations: Σ(l) = τ for l : ref τ. *)
+  (* Typing contexts for disclosed locations, mapping l to τ when l has type ref τ *)
   module LocCtx : Typectx.TYPECTX
 
   val loc_ctx : Storectx.t -> LocCtx.t
@@ -43,12 +43,11 @@ module type STORE = sig
      storing ground values *)
   val disclose_all : store -> store
 
-  (* update_store µ µ' is µ[µ'], a declaration already in µ not repeated. *)
   val update_store : store -> store -> store
+  (** [update_store μ μ'] is equal to μ\[μ'\] *)
 
-  (* without_heap Σ µ is the store a move carries: the constraints of the
-     branch of µ and the declarations of Σ, the heap left out since the
-     disclosed values travel as abstract values. *)
+  (* without_heap Σ μ returns the store formed by the declarations of Σ and the
+     constraints of μ, with an empty heap *)
   val without_heap : Storectx.t -> store -> store
 
   val is_equiv_store : store -> store -> bool
@@ -107,9 +106,6 @@ module type COMP = sig
     string ->
     Lexing.lexbuf ->
     opconf * typ * Namectx.t
-  (** [opponent_signature], when provided, is the signature of names the expression may use
-      but does not define, as in {!get_typed_ienv}: they become Opponent names
-      of the program. *)
 
   (* We retrive a module declaration and its signature from the two in_channel taken as input.
      We evaluate the list of computation declarations into a list of value declarations together with the store
@@ -130,15 +126,10 @@ module type COMP = sig
       The two lexing buffers should contain respectively the implementation of
       the module and its signature.
 
-      [opponent_signature], when provided, is the signature of names the module may use but
-      does not implement: they become Opponent names, and so appear in the
-      returned Opponent name context. Omitting it is the standalone case, and is
-      equivalent to passing an empty signature. *)
+      [opponent_signature] is the signature of the names provided by Opponent. *)
 
   val get_typed_namectx : Lexing.lexbuf -> Namectx.t
-  (** [get_typed_namectx] returns the name context a signature declares, with no
-      implementation behind it: the Proponent context of an arena the two
-      participants of which are both to be synthesized. *)
+  (** [get_typed_namectx] returns the name context declared by a signature. *)
 end
 
 (** This signature contains the definition of normal forms *)
@@ -177,7 +168,6 @@ module type NF = sig
     on_error:('cname -> 'a) ->
     ('value, 'ectx, 'fname, 'cname) nf_term ->
     'a
-  (** The case analysis over the four shapes of a normal form. *)
 
   val map :
     f_cn:('cname -> 'cnameb) ->
@@ -227,7 +217,6 @@ module type NF = sig
     ('value, 'ectx, 'fname, 'cname) nf_term ->
     (('avalue, unit, 'fname, 'cname) nf_term * 'res) BranchMonad.m
 
-  (* Same head name and constructor, values equivalent by the given relation. *)
   val equiv_nf_term :
     ('value -> 'value -> bool) ->
     ('value, 'ectx, 'fname, 'cname) nf_term ->
