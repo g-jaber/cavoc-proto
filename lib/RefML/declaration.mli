@@ -20,18 +20,28 @@ val extract_type_subst : implem_decl list -> Types.type_subst
 
 type comp_env = (Syntax.id * Syntax.term) list
 
+(* create_field_ctx maps each field of the declared record types to the name of its record type. *)
+val create_field_ctx : (Types.id * Types.typ) list -> Type_ctx.field_ctx
+
 (* get_imported_name_env works on signature of *imported* declarations: its
    abstract types enter the returned context as type names of the Opponent. *)
 val get_imported_name_env :
   signature_decl list ->
-  Syntax.val_env * Type_ctx.var_ctx * Namectx.Namectx.t * Types.type_env
+  Syntax.val_env
+  * Type_ctx.var_ctx
+  * Namectx.Namectx.t
+  * Types.type_env
+  * Type_ctx.cons_ctx
+
+val unfold_exn_types : Types.type_env -> Type_ctx.cons_ctx -> Type_ctx.cons_ctx
 
 (* The second cons_ctx returned by get_typed_comp_env contains the exceptions
-   declared in the signature *)
+   declared in the signature, and the imported ones *)
 val get_typed_comp_env :
   ?import_var_ctx:Type_ctx.var_ctx ->
   ?import_name_ctx:Namectx.Namectx.t ->
   ?import_type_env:Types.type_env ->
+  ?import_cons_ctx:Type_ctx.cons_ctx ->
   implem_decl list ->
   signature_decl list ->
   comp_env * Namectx.Namectx.t * Type_ctx.cons_ctx * Type_ctx.cons_ctx

@@ -216,6 +216,15 @@ let rec apply_type_env ty type_env =
   | TUndef -> failwith "Error: undefined type, please report."
   | TAlgebraic _ -> failwith "Algebraic type are not yet supported (apply_type_env)"
 
+let unfold_type_env type_env =
+  let unfold_type_decl unfolded_type_env (id, ty) =
+    match ty with
+    | TAlgebraic _ -> Util.Pmap.add (id, ty) unfolded_type_env
+    | _ ->
+        Util.Pmap.add (id, apply_type_env ty unfolded_type_env) unfolded_type_env
+  in
+  Util.Pmap.fold unfold_type_decl empty_type_env type_env
+
 
 let mgu_type tenv (ty1, ty2) =
   let rec mgu_type_aux ty1 ty2 tsubst =

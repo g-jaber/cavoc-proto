@@ -88,22 +88,31 @@ module MakeCompBase (BranchMonad : Util.Monad.BRANCH) = struct
         | None -> []
         | Some lexBuffer_imports ->
             parse_and_handle_error Parser.signature lexBuffer_imports in
-      let (import_val_env, import_var_ctx, import_name_ctx, import_type_env) =
+      let ( import_val_env,
+            import_var_ctx,
+            import_name_ctx,
+            import_type_env,
+            import_cons_ctx ) =
         Declaration.get_imported_name_env import_decl_l in
       let type_ctx =
         {
           (Type_ctx.build_type_ctx ()) with
           var_ctx= import_var_ctx;
           name_ctx= import_name_ctx;
+          cons_ctx= import_cons_ctx;
           type_env= import_type_env;
+          field_ctx=
+            Declaration.create_field_ctx (Util.Pmap.to_list import_type_env);
         } in
       let (type_ctx, ty) = Type_checker.typing_expr type_ctx expr in
       Util.Debug.print_debug
         ("Type checking of " ^ Syntax.string_of_term expr ^ " provides "
        ^ Types.string_of_typ ty);
+      let cons_ctx =
+        Declaration.unfold_exn_types import_type_env import_cons_ctx in
       let store =
-        Interpreter.normalize_term_env ~val_env:import_val_env
-          Type_ctx.empty_cons_ctx [] in
+        Interpreter.normalize_term_env ~val_env:import_val_env cons_ctx [] in
+      let store = { store with disclosed_cons_ctx = cons_ctx } in
       ((expr, store), ty, Type_ctx.get_name_ctx type_ctx)
     with Type_checker.TypingError msg ->
       failwith ("Typing Error in the " ^ nbprog ^ " program:" ^ msg)
@@ -111,7 +120,7 @@ module MakeCompBase (BranchMonad : Util.Monad.BRANCH) = struct
   let get_typed_namectx lexBuffer_signature =
     let signature_decl_l =
       parse_and_handle_error Parser.signature lexBuffer_signature in
-    let (_, _, namectx, _) =
+    let (_, _, namectx, _, _) =
       Declaration.get_imported_name_env signature_decl_l in
     namectx
 
@@ -125,11 +134,15 @@ module MakeCompBase (BranchMonad : Util.Monad.BRANCH) = struct
         | None -> []
         | Some lexBuffer_imports ->
             parse_and_handle_error Parser.signature lexBuffer_imports in
-      let (import_val_env, import_var_ctx, import_name_ctx, import_type_env) =
+      let ( import_val_env,
+            import_var_ctx,
+            import_name_ctx,
+            import_type_env,
+            import_cons_ctx ) =
         Declaration.get_imported_name_env import_decl_l in
       let (comp_env, namectxO, cons_ctx, sign_cons_ctx) =
         Declaration.get_typed_comp_env ~import_var_ctx ~import_name_ctx
-          ~import_type_env implem_decl_l signature_decl_l in
+          ~import_type_env ~import_cons_ctx implem_decl_l signature_decl_l in
       let store =
         Interpreter.normalize_term_env ~val_env:import_val_env cons_ctx comp_env
       in

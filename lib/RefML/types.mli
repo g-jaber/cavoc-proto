@@ -44,6 +44,12 @@ type type_env = (id, typ) Util.Pmap.pmap
 
 val empty_type_env : type_env
 val apply_type_env : typ -> type_env -> typ
+
+(* unfold_type_env tenv unfolds in each definition of tenv the type names defined
+   before it, so that apply_type_env unfolds chains of type definitions.
+   We suppose that tenv is given in the order of the declarations. *)
+val unfold_type_env : type_env -> type_env
+
 val mgu_type : type_env -> typ * typ -> type_subst option
 val refresh_forall : typ -> typ
 
