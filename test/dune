@@ -33,3 +33,16 @@
   polymorphic-compose/identity.mli
   polymorphic-compose/forward.ml
   polymorphic-compose/forward.mli))
+
+(cram
+ (applies_to comparison)
+ (deps
+  %{bin:cavoc-explore_cli}
+  compare/isc1.ml
+  compare/isc2.ml
+  compare/aliasing_distinct.ml
+  compare/aliasing_shared.ml
+  compare/aliasing.mli
+  compare/allocation_two.ml
+  compare/allocation_one.ml
+  compare/allocation.mli))
