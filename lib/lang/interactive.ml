@@ -15,6 +15,8 @@ module type A_NF = sig
   val get_subject_name :
     abstract_normal_form -> IEnv.Renaming.Namectx.Names.name
 
+  val is_raise_a_nf : abstract_normal_form -> bool
+
   (* fold_free_names_of_a_nf f acc A folds f over the free names (starting
      with the subject name) of A; the store part of A is not traversed. *)
   val fold_free_names_of_a_nf :
@@ -357,6 +359,14 @@ module Make (OpLang : Language.WITHAVAL_NEG) :
   let string_of_a_nf dir =
     let pp_dir fmt = Format.pp_print_string fmt dir in
     Format.asprintf "%a" (pp_a_nf ~pp_dir)
+
+  let is_raise_a_nf (a_nf_term, _) =
+    OpLang.Nf.case_nf_term
+      ~on_call:(fun _ _ _ -> false)
+      ~on_return:(fun _ _ -> false)
+      ~on_raise:(fun _ _ -> true)
+      ~on_error:(fun _ -> false)
+      a_nf_term
 
   let get_subject_name (a_nf_term, _) =
     let f_fn nn = (nn, Some nn) in

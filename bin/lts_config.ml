@@ -57,4 +57,7 @@ let generate_kind_lts () =
       let restrictions =
         if get_bool options "innocence" then Innocence :: restrictions
         else restrictions in
+      let restrictions =
+        if get_bool options "exceptionFree" then ExceptionFree :: restrictions
+        else restrictions in
       { oplang; symbolic; control; restrictions }

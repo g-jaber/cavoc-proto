@@ -87,6 +87,14 @@ module MakeBase (OpLang : Language.WITHAVAL_INOUT) = struct
 
   let store_ctx_of_a_nf (_, (astore : AStore.t)) = astore.storectx
 
+  let is_raise_a_nf ((a_nf_term, _) : abstract_normal_form) =
+    OpLang.Nf.case_nf_term
+      ~on_call:(fun _ _ _ -> false)
+      ~on_return:(fun _ _ -> false)
+      ~on_raise:(fun _ _ -> true)
+      ~on_error:(fun _ -> false)
+      a_nf_term
+
   let get_subject_name ((a_nf_term, _) : abstract_normal_form) :
       IEnv.Renaming.Namectx.Names.name =
     let f_fn nn = (nn, Some (inj_name nn)) in

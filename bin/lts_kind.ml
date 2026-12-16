@@ -11,7 +11,8 @@
 
 type oplang = RefML [@@deriving yojson]
 type control_structure = DirectStyle | CPS [@@deriving yojson]
-type restriction = Visibility | WellBracketing | Innocence [@@deriving yojson]
+type restriction = Visibility | WellBracketing | Innocence | ExceptionFree
+[@@deriving yojson]
 
 type kind_lts = {
   oplang: oplang;
@@ -300,10 +301,26 @@ let build_direct_style_lts kind : (module SINGLE_RESULT_LTS_WITH_CLIENT) =
   check_innocence_in_cps kind;
   let module Stack = MakeDefinabilityStack () in
   let module TypingLTS = Stack.DirectTypingLTS in
+  let exception_free = List.mem ExceptionFree kind.restrictions in
+  let module WithExceptionFree
+      (RunTypingLTS :
+        Lts.Typing.LTS
+          with module Moves = TypingLTS.Moves
+           and type store_ctx = TypingLTS.store_ctx) =
+  struct
+    let lts : (module SINGLE_RESULT_LTS_WITH_CLIENT) =
+      if exception_free then
+        (module Stack.WithDirectStyleClientSynthesis
+                  (Ogs.Exception_free.Make (Stack.DirectLang) (RunTypingLTS)))
+      else (module Stack.WithDirectStyleClientSynthesis (RunTypingLTS))
+  end in
   if List.mem Visibility kind.restrictions then
-    (module Stack.WithDirectStyleClientSynthesis
-              (Ogs.Vis_lts.MakeStackBased (TypingLTS)))
-  else (module Stack.WithDirectStyleClientSynthesis (TypingLTS))
+    let module Restricted =
+      WithExceptionFree (Ogs.Vis_lts.MakeStackBased (TypingLTS)) in
+    Restricted.lts
+  else
+    let module Restricted = WithExceptionFree (TypingLTS) in
+    Restricted.lts
 
 (* The CPS stack carries the definability-equipped language, so that the
    interaction can be synthesized back into a client program. *)
@@ -311,8 +328,7 @@ let build_cps_lts kind : (module SINGLE_RESULT_LTS_WITH_CLIENT) =
   let module Stack = MakeDefinabilityStack () in
   let module TypingLTS = Stack.TypingLTS in
   let innocence = List.mem Innocence kind.restrictions in
-  (* Innocence is put over the other restrictions: it fails on a move they
-     reject. *)
+  let exception_free = List.mem ExceptionFree kind.restrictions in
   let module WithInnocence
       (RunTypingLTS :
         Lts.Typing.LTS
@@ -320,10 +336,18 @@ let build_cps_lts kind : (module SINGLE_RESULT_LTS_WITH_CLIENT) =
            and type store_ctx = TypingLTS.store_ctx) =
   struct
     let lts : (module SINGLE_RESULT_LTS_WITH_CLIENT) =
-      if innocence then
-        (module Stack.WithClientSynthesis
-                  (Ogs.Innocence_lts.Make (Stack.IntLang) (RunTypingLTS)))
-      else (module Stack.WithClientSynthesis (RunTypingLTS))
+      match (innocence, exception_free) with
+      | (true, true) ->
+          (module Stack.WithClientSynthesis
+                    (Ogs.Exception_free.Make (Stack.IntLang)
+                       (Ogs.Innocence_lts.Make (Stack.IntLang) (RunTypingLTS))))
+      | (true, false) ->
+          (module Stack.WithClientSynthesis
+                    (Ogs.Innocence_lts.Make (Stack.IntLang) (RunTypingLTS)))
+      | (false, true) ->
+          (module Stack.WithClientSynthesis
+                    (Ogs.Exception_free.Make (Stack.IntLang) (RunTypingLTS)))
+      | (false, false) -> (module Stack.WithClientSynthesis (RunTypingLTS))
   end in
   match
     ( List.mem WellBracketing kind.restrictions,

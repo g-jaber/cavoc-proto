@@ -9,7 +9,7 @@
        dir,            // the test/ directory it was loaded from, if any
        participants: [ { name, dir, ml, mli } ],
        options: { directStyle, wellBracketing, visibility, innocence,
-                  symbolic },
+                  exceptionFree, symbolic },
        guide,          // markdown URL, or null
        locked }        // tutorial levels lock the options
 
@@ -34,7 +34,8 @@ window.cavocScenario = {
     mode: 'single',
     participants: [{ name: 'scratch', ml: null, mli: null }],
     options: { directStyle: false, wellBracketing: false,
-               visibility: false, innocence: false, symbolic: false },
+               visibility: false, innocence: false, exceptionFree: false,
+               symbolic: false },
     guide: 'help.md',
     locked: false,
 };
@@ -52,6 +53,7 @@ const cavocOptionIds = {
     wellBracketing: 'wellbracketing-check',
     visibility: 'visibility-check',
     innocence: 'innocence-check',
+    exceptionFree: 'exception-free-check',
     symbolic: 'symbolic-check',
 };
 
@@ -323,6 +325,7 @@ async function cavocScenarioFromDir(dir) {
                 wellBracketing: !!described.options.wellBracketing,
                 visibility: !!described.options.visibility,
                 innocence: !!described.options.innocence,
+                exceptionFree: !!described.options.exceptionFree,
                 symbolic: !!described.options.symbolic }
             : window.cavocScenario.options,
         guide: described.guide ? cavocExampleUrl(dir, described.guide) : null,
