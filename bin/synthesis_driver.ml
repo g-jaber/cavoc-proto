@@ -52,6 +52,9 @@ module Drive (Arena : Lts_kind.SINGLE_RESULT_ARENA) = struct
         let%lwt chosen = get_move (List.length json_list - 1) in
         match chosen with
         | Quit -> Lwt.return User_quit
+        | Back ->
+            drive ~show_moves_list ~get_move ~show_play ~arena position direction
+              played
         | Chose chosen_index ->
             let (move, weakening, target) = List.nth generated chosen_index in
             Moves_manager.add_move (player_of move)

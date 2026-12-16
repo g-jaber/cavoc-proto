@@ -15,7 +15,7 @@ the second call to f.
   3: f2((),c1)
   4: c1(())
   Choose an integer between 1 and 4 to decide what to do, or type 'exit' to stop.
-  (1..4/exit) 
+  (1..4/back/exit) 
 
 CPS, with visibility: f1 is filtered out.
 
@@ -25,7 +25,7 @@ CPS, with visibility: f1 is filtered out.
   2: f2((),c1)
   3: c1(())
   Choose an integer between 1 and 3 to decide what to do, or type 'exit' to stop.
-  (1..3/exit) 
+  (1..3/back/exit) 
 
 Direct style, without visibility.
 
@@ -36,7 +36,7 @@ Direct style, without visibility.
   3: f2(())
   4: ret(())
   Choose an integer between 1 and 4 to decide what to do, or type 'exit' to stop.
-  (1..4/exit) 
+  (1..4/back/exit) 
 
 Direct style, with visibility: f1 is filtered out.
 
@@ -46,7 +46,7 @@ Direct style, with visibility: f1 is filtered out.
   2: f2(())
   3: ret(())
   Choose an integer between 1 and 3 to decide what to do, or type 'exit' to stop.
-  (1..3/exit) 
+  (1..3/back/exit) 
 
 Direct style, with visibility: calling the callback f1 and letting it
 return must NOT remove f1 from the view (the view at the pending
@@ -58,7 +58,7 @@ question is restored when Proponent answers).
   2: f1(())
   3: ret(())
   Choose an integer between 1 and 3 to decide what to do, or type 'exit' to stop.
-  (1..3/exit) 
+  (1..3/back/exit) 
 
 Direct style, with visibility, active start: Proponent's first move is a
 toplevel answer, which must restore the initial view.
@@ -71,4 +71,4 @@ toplevel answer, which must restore the initial view.
   3: f1(1)
   4: f1(2)
   Choose an integer between 1 and 4 to decide what to do, or type 'exit' to stop.
-  (1..4/exit) 
+  (1..4/back/exit) 

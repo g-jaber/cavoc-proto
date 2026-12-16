@@ -4,6 +4,7 @@
 (** The answer of the user to a callback of the interaction loop. *)
 type 'a user_action =
   | Chose of 'a
+  | Back  (** The user goes back to their previous move. *)
   | Quit  (** The user has left the game. *)
 
 (** The reason why the interaction has stopped. *)
@@ -28,6 +29,7 @@ module type IBUILD = sig
 
   val interactive_build :
     ?record_move:(pol_move -> unit) ->
+    ?undo_moves:(int -> unit) ->
     show_move:(player -> string -> unit) ->
     show_conf:(Yojson.Safe.t -> unit) ->
     show_moves_list:(Yojson.Safe.t list -> unit) ->
@@ -48,6 +50,8 @@ module type IBUILD = sig
       @param get_move
         returns the move choosen by the user, or {!constructor:Quit} if they
         chose to leave the game instead.
+      @param undo_moves
+        called with the number of moves removed from the play by going back.
       @param record_move
         called on each move of the play, in order.
 

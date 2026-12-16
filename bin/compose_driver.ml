@@ -150,6 +150,7 @@ struct
         let%lwt chosen = get_move (List.length json_list - 1) in
         match chosen with
         | Quit -> Lwt.return User_quit
+        | Back -> drive ~show_moves_list ~get_move conf
         | Chose chosen_index ->
             let (input_move, aconf) = List.nth results_list chosen_index in
             let move_string =

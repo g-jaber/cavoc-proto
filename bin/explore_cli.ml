@@ -197,19 +197,20 @@ let run_interaction (type a)
       ("Choose an integer between 1 and " ^ string_of_int n
      ^ " to decide what to do, or type 'exit' to stop.");
     let aux askagain line =
+      if line = "back" then Some Lts.Interactive_build.Back else
       match int_of_string_opt line with
       | None ->
           if line <> "" then print_endline "invalid integer";
           askagain ()
       | Some i ->
-          if i > 0 && i <= n then Some (i - 1)
+          if i > 0 && i <= n then Some (Lts.Interactive_build.Chose (i - 1))
           else (
             print_endline "choice out of range";
             askagain ()) in
     IBuild.UserMonad.return
-      (match ask_or_quit (Printf.sprintf "1..%d" n) aux with
+      (match ask_or_quit (Printf.sprintf "1..%d/back" n) aux with
       | None -> Lts.Interactive_build.Quit
-      | Some i -> Lts.Interactive_build.Chose i) in
+      | Some answer -> answer) in
 
   let _result =
     IBuild.interactive_build ~show_move ~show_conf ~show_moves_list ~get_move

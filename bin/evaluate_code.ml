@@ -149,6 +149,7 @@ module RunMultiLts (MultiLts : Lts_kind.MULTI_RESULT_LTS_WITH_INIT) = struct
     let* choosen_conf = choose_conf (List.map res_to_preview res) in
     match choosen_conf with
     | Quit -> return Quit
+    | Back -> return Back
     | Chose i -> return (Chose (List.nth res i))
 
   let _ = choose

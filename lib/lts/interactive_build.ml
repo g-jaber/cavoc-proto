@@ -1,4 +1,4 @@
-type 'a user_action = Chose of 'a | Quit
+type 'a user_action = Chose of 'a | Back | Quit
 type outcome = Prop_stopped | Prop_diverges | User_quit
 
 let string_of_outcome = function
@@ -19,6 +19,7 @@ module type IBUILD = sig
 
   val interactive_build :
     ?record_move:(pol_move -> unit) ->
+    ?undo_moves:(int -> unit) ->
     show_move:(player -> string -> unit) ->
     show_conf:(Yojson.Safe.t -> unit) ->
     show_moves_list:(Yojson.Safe.t list -> unit) ->
@@ -53,13 +54,24 @@ struct
   let show_name_at pos =
     IntLTS.TypingLTS.Moves.Renaming.Namectx.show_name_in pos
 
-  let rec interactive_build ?(record_move = fun _ -> ()) ~show_move ~show_conf
-      ~show_moves_list ~get_move conf =
+  (* previous_pas_confs holds the passive configurations where the user chose
+     before, the most recent first. *)
+  let rec build ~record_move ~undo_moves ~show_move ~show_conf ~show_moves_list
+      ~get_move previous_pas_confs conf =
+    let continue = build ~record_move ~undo_moves ~show_move ~show_conf
+        ~show_moves_list ~get_move in
+    (* moves is the number of moves played since the last choice of the user. *)
+    let go_back moves conf = match previous_pas_confs with
+      | [] -> continue previous_pas_confs conf
+      | pas_conf :: previous_pas_confs ->
+          undo_moves moves;
+          continue previous_pas_confs (IntLTS.Passive pas_conf) in
     match conf with
     | IntLTS.Active act_conf -> begin
         let* res = IntLTS.choose (IntLTS.p_trans act_conf) in
         match res with
         | Quit -> return User_quit
+        | Back -> go_back 1 conf
         | Chose IntLTS.EvalMonad.PropStop -> return Prop_stopped
         | Chose IntLTS.EvalMonad.PropDiverges -> return Prop_diverges
         | Chose (IntLTS.EvalMonad.Continue (output_move, pas_conf)) ->
@@ -76,8 +88,7 @@ struct
                 output_move in
             show_move Proponent move_string;
             record_move output_move;
-            interactive_build ~record_move ~show_move ~show_conf
-              ~show_moves_list ~get_move (IntLTS.Passive pas_conf)
+            continue previous_pas_confs (IntLTS.Passive pas_conf)
       end
     | IntLTS.Passive pas_conf -> (
         let conf_json = IntLTS.passive_conf_to_yojson pas_conf in
@@ -104,6 +115,7 @@ struct
         let* chosen = get_move (List.length json_list - 1) in
         match chosen with
         | Quit -> return User_quit
+        | Back -> go_back 2 conf
         | Chose chosen_index ->
             let (input_move, act_conf) = List.nth results_list chosen_index in
             let move_string =
@@ -111,6 +123,10 @@ struct
                 (weakening_of input_move) input_move in
             let () = show_move Opponent move_string in
             record_move input_move;
-            interactive_build ~record_move ~show_move ~show_conf
-              ~show_moves_list ~get_move (IntLTS.Active act_conf))
+            continue (pas_conf :: previous_pas_confs) (IntLTS.Active act_conf))
+
+  let interactive_build ?(record_move = fun _ -> ()) ?(undo_moves = fun _ -> ())
+      ~show_move ~show_conf ~show_moves_list ~get_move conf =
+    build ~record_move ~undo_moves ~show_move ~show_conf ~show_moves_list
+      ~get_move [] conf
 end
