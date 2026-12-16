@@ -89,6 +89,7 @@ module type WITHAVAL_NEG_DEFINABILITY = sig
           Interactive.abstract_store
 end
 
+(* MakeCompBase has no signature because MakeWithDirectStyle uses its concrete types. *)
 module MakeCompBase (OpLang : WITHAVAL_INOUT_DEFINABILITY) () = struct
   include Cps.MakeCompBase (OpLang) ()
 

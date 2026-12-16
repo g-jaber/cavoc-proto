@@ -1,3 +1,4 @@
+(* MakeBase has no signature because Definability.MakeWithDirectStyle uses its concrete types. *)
 module MakeBase (OpLang : Language.WITHAVAL_INOUT) = struct
   module EvalMonad = OpLang.EvalMonad
   module BranchMonad = OpLang.AVal.BranchMonad

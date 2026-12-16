@@ -1,7 +1,8 @@
 (* This functor transform a module OpLang of signature Language.WITHAVAL_INOUT
    into a module of signature Language.WITHAVAL_NEG.
    This is done by introducing named terms and named evaluation contexts,
-   and by embedding named evaluation contexts in values. *)
+   and by embedding named evaluation contexts in values.
+   It has no signature because Definability.MakeCompBase extends its implementation. *)
 module MakeCompBase (OpLang : Language.WITHAVAL_INOUT) () = struct
   module EvalMonad = OpLang.EvalMonad
   open EvalMonad
