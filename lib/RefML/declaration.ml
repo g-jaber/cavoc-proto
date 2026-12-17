@@ -102,7 +102,16 @@ let rec type_priv_included implem_type_decls = function
       | Some _ -> type_priv_included implem_type_decls tid_l
     end
 
-let rec type_decl_coincide implem_type_decls = function
+(* equal_after_unfolding tenv τ τ' compares τ and τ' once the type definitions
+   of tenv are unfolded, algebraic types being compared as written. *)
+let equal_after_unfolding unfolded_type_env ty ty' =
+  match (ty, ty') with
+  | (Types.TAlgebraic _, _) | (_, Types.TAlgebraic _) -> ty = ty'
+  | _ ->
+      Types.apply_type_env ty unfolded_type_env
+      = Types.apply_type_env ty' unfolded_type_env
+
+let rec type_decl_coincide unfolded_type_env implem_type_decls = function
   | [] -> ()
   | (tid, ty) :: sign_type_decl_l -> begin
       match Util.Pmap.lookup tid implem_type_decls with
@@ -110,8 +119,9 @@ let rec type_decl_coincide implem_type_decls = function
           Util.Error.fail_error
             ("Error: the type declaration " ^ tid
            ^ " is not present in the implementation.")
-      | Some ty' when ty = ty' ->
-          type_decl_coincide implem_type_decls sign_type_decl_l
+      | Some ty' when equal_after_unfolding unfolded_type_env ty ty' ->
+          type_decl_coincide unfolded_type_env implem_type_decls
+            sign_type_decl_l
       | Some ty' ->
           Util.Error.fail_error
             ("Error: the type declaration of " ^ tid
@@ -119,8 +129,6 @@ let rec type_decl_coincide implem_type_decls = function
            ^ ") and its implementation (" ^ Types.string_of_typ ty' ^ ")")
     end
 
-(* The types of the exceptions are compared once the type definitions of
-   unfolded_type_env are unfolded. *)
 let rec exn_included unfolded_type_env implem_exns = function
   | [] -> ()
   | (c, ty) :: exn_l -> begin
@@ -129,9 +137,7 @@ let rec exn_included unfolded_type_env implem_exns = function
           Util.Error.fail_error
             ("Error: the exception declaration " ^ c
            ^ " is not present in the implementation.")
-      | Some ty'
-        when Types.apply_type_env ty unfolded_type_env
-             = Types.apply_type_env ty' unfolded_type_env ->
+      | Some ty' when equal_after_unfolding unfolded_type_env ty ty' ->
           exn_included unfolded_type_env implem_exns exn_l
       | Some ty' ->
           Util.Error.fail_error
@@ -285,11 +291,12 @@ let get_typed_comp_env ?(import_var_ctx = Type_ctx.empty_var_ctx)
   let cons_ctx = add_algebraic_constructors exn_cons_ctx type_env in
   var_decl_included comp_decl_l var_decl_l;
   type_priv_included type_env type_priv_decl_l;
-  type_decl_coincide type_env type_publ_decl_l;
-  exn_included
-    (Types.unfold_type_env
-       (Util.Pmap.concat import_type_env
-          (Util.Pmap.list_to_pmap implem_type_decl_l)))
+  let unfolded_type_env =
+    Types.unfold_type_env
+      (Util.Pmap.concat import_type_env
+         (Util.Pmap.list_to_pmap implem_type_decl_l)) in
+  type_decl_coincide unfolded_type_env type_env type_publ_decl_l;
+  exn_included unfolded_type_env
     (Util.Pmap.list_to_pmap implem_exn_l)
     sign_exn_l;
   let name_ctxO = import_name_ctx in
