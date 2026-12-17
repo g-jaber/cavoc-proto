@@ -100,6 +100,8 @@ module Make
     | ASymb sexpr -> Symbolic.pp_constraint fmt sexpr
     | APair (nup1, nup2) -> Format.fprintf fmt "(%a,%a)" pp_nup nup1 pp_nup nup2
     | ACons (c, None) -> Syntax.pp_constructor fmt c
+    | ACons (c, Some (ACons (_, Some _) as nup')) ->
+        Format.fprintf fmt "%a (%a)" Syntax.pp_constructor c pp_nup nup'
     | ACons (c, Some nup') ->
         Format.fprintf fmt "%a %a" Syntax.pp_constructor c pp_nup nup'
     | ARecord fields ->

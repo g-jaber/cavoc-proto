@@ -151,7 +151,7 @@ and pp_term_in pp_name fmt term =
   match term with
   | Var x -> pp_id fmt x
   | Constructor (c, Some e) ->
-      Format.fprintf fmt "%a %a" pp_constructor c pp_term e
+      Format.fprintf fmt "%a %a" pp_constructor c pp_par_term e
   | Constructor (c, None) -> Format.fprintf fmt "%a" pp_constructor c
   | Name n -> pp_name fmt n
   | Loc l -> pp_loc fmt l
