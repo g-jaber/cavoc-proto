@@ -115,11 +115,13 @@ let rec type_decl_coincide implem_type_decls = function
       | Some ty' ->
           Util.Error.fail_error
             ("Error: the type declaration of " ^ tid
-           ^ " does not match between the signature (" ^ Types.string_of_typ ty'
-           ^ ") and its implementation (" ^ Types.string_of_typ ty ^ ")")
+           ^ " does not match between the signature (" ^ Types.string_of_typ ty
+           ^ ") and its implementation (" ^ Types.string_of_typ ty' ^ ")")
     end
 
-let rec exn_included implem_exns = function
+(* The types of the exceptions are compared once the type definitions of
+   unfolded_type_env are unfolded. *)
+let rec exn_included unfolded_type_env implem_exns = function
   | [] -> ()
   | (c, ty) :: exn_l -> begin
       match Util.Pmap.lookup c implem_exns with
@@ -127,12 +129,15 @@ let rec exn_included implem_exns = function
           Util.Error.fail_error
             ("Error: the exception declaration " ^ c
            ^ " is not present in the implementation.")
-      | Some ty' when ty = ty' -> exn_included implem_exns exn_l
+      | Some ty'
+        when Types.apply_type_env ty unfolded_type_env
+             = Types.apply_type_env ty' unfolded_type_env ->
+          exn_included unfolded_type_env implem_exns exn_l
       | Some ty' ->
           Util.Error.fail_error
             ("Error: the type of the exception declaration " ^ c
-           ^ " does not match between the signature (" ^ Types.string_of_typ ty'
-           ^ ") and its implementation (" ^ Types.string_of_typ ty ^ ")")
+           ^ " does not match between the signature (" ^ Types.string_of_typ ty
+           ^ ") and its implementation (" ^ Types.string_of_typ ty' ^ ")")
     end
 
 let rec var_decl_included comp_decl_l = function
@@ -281,7 +286,12 @@ let get_typed_comp_env ?(import_var_ctx = Type_ctx.empty_var_ctx)
   var_decl_included comp_decl_l var_decl_l;
   type_priv_included type_env type_priv_decl_l;
   type_decl_coincide type_env type_publ_decl_l;
-  exn_included (Util.Pmap.list_to_pmap implem_exn_l) sign_exn_l;
+  exn_included
+    (Types.unfold_type_env
+       (Util.Pmap.concat import_type_env
+          (Util.Pmap.list_to_pmap implem_type_decl_l)))
+    (Util.Pmap.list_to_pmap implem_exn_l)
+    sign_exn_l;
   let name_ctxO = import_name_ctx in
   let var_decls = Util.Pmap.list_to_pmap var_decl_l in
   (* TODO: Should we also put domain of type_env in name_ctx ?*)

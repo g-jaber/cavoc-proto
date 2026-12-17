@@ -224,9 +224,32 @@ module Make
       - Σ;Γ ⊢ A : τ ▷ Δ (as a nup)
   *)
 
+  (* contains_exn τ holds when generating a value of type τ in place generates an exception. *)
+  let rec contains_exn = function
+    | TExn -> true
+    | TProd (ty1, ty2) -> contains_exn ty1 || contains_exn ty2
+    | TRecord fields -> List.exists contains_exn (Util.Pmap.codom fields)
+    | _ -> false
+
   let generate_abstract_val ((_, _, cons_ctx) as storectx) lnamectx namectx ty =
     let open BranchMonad in
-    let rec aux ((storectx, lnamectx) as res) = function
+    let exn_cons_map =
+      Util.Pmap.filter_map_im
+        (fun ty ->
+          match ty with
+          | TArrow (_, TExn) | TExn -> Some ty
+          | _ -> None)
+        cons_ctx in
+    (* In the argument of an exception, the exceptions whose argument contains
+       an exception are not generated, so that generation terminates. *)
+    let without_nested_exn =
+      Util.Pmap.filter_map_im
+        (fun ty ->
+          match ty with
+          | TArrow (pty, TExn) when contains_exn pty -> None
+          | _ -> Some ty)
+        exn_cons_map in
+    let rec aux exn_cons_map ((storectx, lnamectx) as res) = function
       | TUnit -> return (AUnit, res)
       | TBool ->
           let* (value, storectx') = GenerateValue.generate_bool storectx in
@@ -243,8 +266,8 @@ module Make
           let* i = BranchMonad.pick_int () in
           return (AInt i, res)
       | TProd (ty1, ty2) ->
-          let* (nup1, res) = aux res ty1 in
-          let* (nup2, res) = aux res ty2 in
+          let* (nup1, res) = aux exn_cons_map res ty1 in
+          let* (nup2, res) = aux exn_cons_map res ty2 in
           return (APair (nup1, nup2), res)
       (* A disclosed location of that type, or the location name fresh for
          Σ. *)
@@ -292,24 +315,17 @@ module Make
           Util.Debug.print_debug
           @@ "Generating exception abstract values in the store context "
           ^ Store.Storectx.to_string storectx;
-          let exn_cons_map =
-            Util.Pmap.filter_map_im
-              (fun ty ->
-                match ty with
-                | TArrow (_, TExn) | TExn -> Some ty
-                | _ -> None)
-              cons_ctx in
           let* (c, cons_ty) = para_list @@ Util.Pmap.to_list exn_cons_map in
           begin match cons_ty with
           | TArrow (pty, _) ->
-              let* (nup, res) = aux res pty in
+              let* (nup, res) = aux without_nested_exn res pty in
               return (ACons (c, Some nup), res)
           | _ -> return (ACons (c, None), res)
           end
       | TRecord fields ->
           let instantiate_field m (field_name, ty) =
             let* (current_fields, current_res) = m in
-            let* (nup, new_res) = aux current_res ty in
+            let* (nup, new_res) = aux exn_cons_map current_res ty in
             let new_fields = Util.Pmap.add (field_name, nup) current_fields in
             return (new_fields, new_res) in
           let* (instance_fields, new_res) =
@@ -321,7 +337,7 @@ module Make
           failwith
             ("Error generating a nup on type " ^ Types.string_of_typ ty
            ^ ". Please report") in
-    aux (storectx, lnamectx) ty
+    aux exn_cons_map (storectx, lnamectx) ty
 
   let type_check_abstract_val storectx lnamectx namectxP namectxO ty nup =
     let has_type namectx nn ty =
