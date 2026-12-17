@@ -61,8 +61,9 @@ let split_implem_decl_list implem_decl_l =
           implem_decl_l' in
   aux ([], [], []) implem_decl_l
 
-(* The public variables, the abstract types, the public type declarations and
-   the exception declarations of a signature, in that order. *)
+(* split_signature_decl_list decls returns the public variables, the abstract
+   types, the public type declarations and the exception declarations of
+   decls *)
 let split_signature_decl_list signature_decl_l =
   let rec aux (var_decl_l, type_priv_decl_l, type_publ_decl_l, exn_l) = function
     | [] -> (var_decl_l, type_priv_decl_l, type_publ_decl_l, exn_l)
@@ -196,7 +197,8 @@ let create_field_ctx type_decl_l =
     | elt::l' -> aux l' (update_field_ctx field_ctx elt)
   in aux type_decl_l Type_ctx.empty_field_ctx
 
-(* Every constructor of an algebraic type of [type_env], at the type it builds. *)
+(* add_algebraic_constructors cons_ctx type_env adds to cons_ctx the
+   constructors of the algebraic types of type_env *)
 let add_algebraic_constructors cons_ctx type_env =
   let add_constructor type_id cons_ctx = function
     | (cons, None) -> Util.Pmap.add (cons, Types.TName type_id) cons_ctx
@@ -208,30 +210,28 @@ let add_algebraic_constructors cons_ctx type_env =
     | _ -> cons_ctx in
   Util.Pmap.fold add_type cons_ctx type_env
 
-(* Unfold the type definitions of type_env, given in the order of the
-   declarations, in the types of the arguments of exceptions. *)
 let unfold_exn_types type_env exn_cons_ctx =
   let unfolded_type_env = Types.unfold_type_env type_env in
   Util.Pmap.map_im
     (fun ty -> Types.apply_type_env ty unfolded_type_env)
     exn_cons_ctx
 
-(* The exceptions of exn_cons_ctx hide the imported ones. *)
+(* add_imported_exceptions exn_cons_ctx import_cons_ctx adds to exn_cons_ctx
+   the imported exceptions it does not declare *)
 let add_imported_exceptions exn_cons_ctx import_cons_ctx =
   Util.Pmap.concat exn_cons_ctx
     (Util.Pmap.filter_dom
        (fun c -> not (Util.Pmap.mem c exn_cons_ctx))
        import_cons_ctx)
 
-(* The abstract types of a signature, defined as the type names of a context. *)
+(* add_type_names name_ctx type_priv_decl_l adds the abstract types of
+   type_priv_decl_l to name_ctx as type names *)
 let add_type_names name_ctx type_priv_decl_l =
   List.fold_left
     (fun name_ctx tid ->
       snd (Namectx.Namectx.add_fresh name_ctx tid Types.TypeUniverse))
     name_ctx type_priv_decl_l
 
-(* An imported signature declares names the module may use but does not
-   implement, its abstract types being type names of the Opponent. *)
 let get_imported_name_env import_decl_l =
   let (var_decl_l, type_priv_decl_l, type_publ_decl_l, exn_l) =
     split_signature_decl_list import_decl_l in
@@ -328,9 +328,6 @@ let get_typed_comp_env ?(import_var_ctx = Type_ctx.empty_var_ctx)
       type_env,
     unfold_exn_types exn_type_env sign_cons_ctx )
 
-(* [namectxO] is the Opponent context the values of the interactive environment
-   may mention. Copairing later requires the module's actual one, imports
-   included. *)
 let get_typed_val_env ?(namectxO = Namectx.Namectx.empty)
     ?(import_type_env = Types.empty_type_env) var_val_env sign_decl_l =
   let (var_ctx_l, type_priv_decl_l, type_publ_decl_l, _) =

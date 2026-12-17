@@ -1,4 +1,8 @@
-(* Three kinds of names: type names, function names and polymorphic names. *)
+(* We consider three kind of names:
+   - Function names
+   - Polymorphic names
+   - Type names
+*)
 
 module FNames : Lang.Names.NAMES with type name = int =
   Lang.Names.MakeInt (struct

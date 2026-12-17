@@ -361,8 +361,7 @@ let rec infer_type type_ctx type_subst expr =
           ^ " : " ^ string_of_typ ty1 ^ " is not unifiable with ref "
           ^ string_of_typ ty2
       end
-  (* [assert false] is the surface form of the error term, and inhabits every
-     type as it does. *)
+  (* [assert false] is the error term, of any type *)
   | Assert (Bool false) -> (fresh_typevar (), type_subst)
   | Assert e ->
       let type_subst' = check_type type_ctx type_subst e TBool in
@@ -458,8 +457,8 @@ let rec infer_type type_ctx type_subst expr =
            ^ " : a match expression needs at least one branch.")
       end
 
-(* The most general type a pattern matches, with fresh type variables at the
-   binders it does not constrain, together with the binders' types. *)
+(* most_general_pattern_type type_ctx pat returns the most general type matched
+   by pat, and the types of the variables it binds *)
 and most_general_pattern_type type_ctx pat =
   match pat with
   | PatWildcard -> (fresh_typevar (), [])

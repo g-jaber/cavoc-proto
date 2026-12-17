@@ -33,6 +33,9 @@ val get_imported_name_env :
   * Types.type_env
   * Type_ctx.cons_ctx
 
+(* unfold_exn_types type_env cons_ctx unfolds the type definitions of type_env
+   in the arguments of the exceptions of cons_ctx. We suppose that type_env is
+   given in the order of the declarations *)
 val unfold_exn_types : Types.type_env -> Type_ctx.cons_ctx -> Type_ctx.cons_ctx
 
 (* The second cons_ctx returned by get_typed_comp_env contains the exceptions
@@ -46,8 +49,10 @@ val get_typed_comp_env :
   signature_decl list ->
   comp_env * Namectx.Namectx.t * Type_ctx.cons_ctx * Type_ctx.cons_ctx
 
-(* The interactive environment made of one Proponent name per declaration of the
-   signature, bound to the value the given environment gives its identifier. *)
+(* get_typed_val_env val_env decls returns the interactive environment γ with
+   one Proponent name per declaration of decls, bound to the value of its
+   identifier in val_env, together with Γₚ. The Opponent names of these values
+   are in namectxO *)
 val get_typed_val_env :
   ?namectxO:Namectx.Namectx.t ->
   ?import_type_env:Types.type_env ->

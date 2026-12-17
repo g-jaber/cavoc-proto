@@ -290,9 +290,6 @@ let rec isval = function
 
 let get_value expr = if isval expr then Some expr else None
 
-(* The substitution witnessing that a value matches a pattern, None on a
-   mismatch of the discriminating leaves; a shape mismatch is an ill-typed
-   program. *)
 let rec match_pattern_with_value pattern value =
   match (pattern, value) with
   | (PatWildcard, _) -> Some []

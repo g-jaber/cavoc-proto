@@ -77,9 +77,6 @@ module MakeCompBase (BranchMonad : Util.Monad.BRANCH) = struct
     Format.fprintf fmt "@[(@[Computation: %a@] @| @[Store: %a@])@]" pp_term term
       Store.pp_store store
 
-  (* [opponent_signature] plays the same role as in [get_typed_ienv]: the declared
-     names become Opponent names of the expression, and the identifiers
-     resolve to them through the initial store's value environment. *)
   let get_typed_opconf ?opponent_signature nbprog lexBuffer =
     try
       let expr = parse_and_handle_error Parser.fullexpr lexBuffer in

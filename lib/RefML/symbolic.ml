@@ -75,7 +75,8 @@ let check_sat branch =
 
   match Sat.solve solver with Sat.Sat _ -> true | _ -> false
 
-(** Equality under both paths, always true when their conjunction is infeasible. *)
+(** equiv_under branch1 branch2 expr1 expr2 holds when expr1 = expr2 under the
+    constraints of both branches, in particular when they are unsatisfiable. *)
 let equiv_under branch1 branch2 expr1 expr2 =
   let pathdecl =
     List.sort_uniq

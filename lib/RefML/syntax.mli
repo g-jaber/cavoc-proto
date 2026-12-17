@@ -110,9 +110,8 @@ val isval : term -> bool
 (* Compute the substitution for the pattern-matching problem *)
 val match_pattern_with_value : pattern -> value -> (id * value) list option
 
-(** subst expr value value can be used to substitue any
-    occurence of value by value' in expr. The second argument value can either
-    be a variable, a Names.name, a location or the Hole.*)
+(** The following function subst expr value value' can be used to substitue any occurence of
+   value by value' in expr. The second argument value can either be a variable, a constructor, a Names.name, a location or the Hole.*)
 val subst : term -> value -> value -> term
 
 

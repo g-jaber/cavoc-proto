@@ -1,9 +1,8 @@
-(* The RefML part of definability: abstract values as patterns and values, the
-   two matching forms, and printing synthesized programs in source syntax. *)
+(* This file translates abstract values and moves into RefML source code *)
 
 open Syntax
 
-(* One reference allocation per location of the store. *)
+(* store_bindings store allocates a reference for each location of store *)
 let store_bindings store =
   List.map
     (fun (location, value) -> (location, Newref (Types.TUndef, value)))
@@ -25,7 +24,8 @@ module Ops :
   type abstract_val = Nup.nup
   type source_pattern = Syntax.pattern
 
-  (* Values by location; a location is a source identifier. *)
+  (* A store associates to each location, given as an identifier, its initial
+     value *)
   type store = (Syntax.id * Syntax.term) list
 
   let rec value_of_abstract_val value_of_free_name value_of_bound_name =
@@ -60,8 +60,8 @@ module Ops :
     body: (name -> value) -> term;
   }
 
-  (* A nup as a source pattern, each bound name becoming the variable of its
-     identifier. *)
+  (* pattern_of_abstract_val f A returns A as a pattern, where each bound name
+     nn becomes the variable f nn *)
   let rec pattern_of_abstract_val identifier_of_bound_name = function
     | Nup.AUnit -> PatUnit
     | Nup.AInt n -> PatInt n
@@ -142,13 +142,7 @@ module Ops :
       (store_bindings store) term
 end
 
-(* The private declarations of a synthesized module, to lead its
-   implementation. *)
 let private_declarations_of_store = store_bindings
-
-(* The reifiers of the ExtraMemory instances over this language; their
-   machines live with the generic layer, and the assembly happens where
-   both are visible. *)
 
 module InnocentReification = struct
   let store : Ops.store = []
@@ -171,13 +165,13 @@ module ClockReification = struct
     Some (Deref (Var clock_location))
 end
 
-(* The higher-order-store reifiers: the clock cell plus one cell per
-   provided name, indexed by providing order. *)
+(* The reifiers of the higher-order store, made of the clock cell and one cell
+   per provided name *)
 module HOSReification = struct
   let cell_location index = "providedcell" ^ string_of_int index
 
-  (* The instance-owned default a cell is declared with, its name being
-     provided only mid-play. *)
+  (* default_value τ is the initial value of a cell of type τ, whose name is
+     only provided during the play *)
   let rec default_value : Types.typ -> Syntax.value = function
     | Types.TUnit -> Unit
     | Types.TInt -> Int 0
@@ -195,16 +189,16 @@ module HOSReification = struct
          (fun index typ -> (cell_location index, default_value typ))
          provided_types
 
-  (* The advance of one occurrence: the clock increment, then each received value
-     assigned to its cell. *)
+  (* advance_term assignments increments the clock, then assigns each received
+     value to its cell *)
   let advance_term assignments : Syntax.term =
     List.fold_left
       (fun code (cell_index, received_value) ->
         Seq (code, Assign (Var (cell_location cell_index), received_value)))
       ClockReification.advance_term assignments
 
-  (* Let-bind the dereference of each read cell around the body, each read
-     given with its cell and the identifier of its variable. *)
+  (* read_cells reads body binds the dereference of each read cell around body,
+     each read coming with its cell and the identifier of its variable *)
   let read_cells reads body : Syntax.term =
     let value_of_read read =
       match List.find_opt (fun (read', _, _) -> read' = read) reads with
@@ -221,7 +215,7 @@ module HOSReification = struct
   let state_reading_term = ClockReification.state_reading_term
 end
 
-(* The extra memories over RefML in CPS: each machine with its reifiers. *)
+(* Extra memories for RefML in CPS *)
 
 module type CPS_MOVES =
   Lts.Moves.MOVES
@@ -271,8 +265,8 @@ module HigherOrderStoreMemory (Moves : CPS_MOVES) = struct
   type oplang_pattern = Syntax.pattern
   type oplang_value = Syntax.value
 
-  (* The cell of a provided level is its position in the provided context,
-     final-state knowledge. *)
+  (* The cell of a provided name, given by its de Bruijn level, is its position
+     in the provided context *)
   let cell_of_provided_level state read =
     let rec find index = function
       | [] -> failwith "Definability: not a provided level. Please report."
@@ -280,8 +274,8 @@ module HigherOrderStoreMemory (Moves : CPS_MOVES) = struct
           if level = read then index else find (index + 1) levels in
     find 0 (Namectx.get_names (provided_context state))
 
-  (* Provided names are functions, so their interactive type embeds an
-     operational one. *)
+  (* provided_types state returns the types of the provided names, which are
+     never continuations *)
   let provided_types state =
     List.map
       (fun (_name, typ) ->
@@ -294,8 +288,7 @@ module HigherOrderStoreMemory (Moves : CPS_MOVES) = struct
   let reify_store_declarations state =
     HOSReification.store (provided_types state) 0
 
-  (* The received names have no closed source form; the anchor keeps the
-     clock, the definable part of the state. *)
+  (* Only the clock is reified, since the received names have no RefML source *)
   let reify_state state =
     HOSReification.store (provided_types state) state.clock
 
@@ -328,7 +321,7 @@ module HigherOrderStoreMemory (Moves : CPS_MOVES) = struct
       body
 end
 
-(* Source printing: the emitted fragment in the grammar the parser accepts. *)
+(* Printing of RefML source code that the parser accepts *)
 
 let rec pp_source_typ fmt = function
   | Types.TArrow (typ1, typ2) ->
@@ -424,8 +417,8 @@ and pp_source_atomic_term fmt = function
 
 let string_of_source_term = Format.asprintf "%a" pp_source_term
 
-(* In context order: initialization from source assigns levels in declaration order.
-   The private declarations lead and stay out of any signature. *)
+(* The declarations are printed in the order of the name context, the private
+   ones first *)
 let source_of_definability_implementation ?(private_declarations = []) ~exports
     () =
   String.concat "\n"
@@ -450,8 +443,8 @@ let source_of_definability_module ?private_declarations ~exports ~imports () =
          imports) in
   (implementation, signature, import_signature)
 
-(* The same equations as {!RefML.WITHAVAL_INOUT_REFML}, for the implementation
-   that also reifies moves into RefML source. *)
+(* {!RefML.WITHAVAL_INOUT_REFML} extended with the reification into RefML
+   source *)
 module type WITHAVAL_INOUT_DEFINABILITY_REFML = sig
   include RefML.WITHAVAL_INOUT_REFML module Definability : module type of Ops
 end

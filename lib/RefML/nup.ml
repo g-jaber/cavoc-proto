@@ -3,11 +3,9 @@
 
 open Syntax
 
-(** Abstract values (nups) are patterns whose leaves are ground values or names:
-    [ABound] names are introduced by the move, at their level in its local
-    typing context Δ; [AFree] names are reused from the ambient one. Locations
-    are mapped to their name in the disclosed store context, bound the first time
-    they are introduced. *)
+(** Abstract values (nups) are patterns whose leaves are ground values, names or
+    location names. [ABound] and [ALocBound] names are introduced by the move,
+    [AFree] and [ALocFree] names are already known. *)
 type nup =
   | AUnit
   | AInt of int
@@ -433,8 +431,7 @@ module Make
          ^ " is not ground, it cannot be kept in an abstract value. Please \
             report.")
 
-  (* abstracting_value_from (γ, µ) V τ abstracts V at τ extending the pair
-     given, so that the values of one move share its Δ. *)
+  (* abstracting_value_from (γ, µ) V τ abstracts V at τ, extending γ and µ *)
   let rec abstracting_value_from (ienv, store) (value : value) ty =
     match (value, ty) with
     | (Fun _, TArrow _)
@@ -552,8 +549,9 @@ module Make
           ^ Names.LocNames.string_of_name loc_name
           ^ " is not part of a ground abstract value. Please report.")
 
-  (* Instantiating Proponent polymorphic names, guided by the type. The bound
-     location names are already allocated in the store. *)
+  (* subst_pnames γ µ τ A instantiates the Proponent polymorphic names of A
+     using γ, guided by τ. We suppose that the bound location names of A are
+     allocated in µ *)
   let subst_pnames ienv store ty nup =
     let namectxP = Ienv.IEnv.dom ienv in
     let rec aux ty nup =
