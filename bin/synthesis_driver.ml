@@ -1,10 +1,9 @@
 (* =====================================================
    SYNTHESIS_DRIVER: the free-play interaction loop
    =====================================================
-   Drives a play in the typing LTS alone, both participants being synthesized
-   from the play itself (doc/web.md, the synthesis page). *)
-(* There is no program to consult, so the user is asked at every position, on
-   either side. *)
+   Drives a play in the typing LTS alone, where the user plays both
+   participants, which are synthesized from the play.
+*)
 
 module Drive (Arena : Lts_kind.SINGLE_RESULT_ARENA) = struct
   module TypingLTS = Arena.TypingLTS
@@ -23,10 +22,9 @@ module Drive (Arena : Lts_kind.SINGLE_RESULT_ARENA) = struct
     | Moves.Input -> Lts.Interactive_build.Opponent
     | Moves.Output -> Lts.Interactive_build.Proponent
 
-  (* The direction is the one of the moves to offer, the arena starting
-     passive. *)
-  (* previous_positions holds the positions where the user chose before, with
-     their direction and play, the most recent first. *)
+  (* direction is the one of the moves to offer, and previous_positions holds
+     the positions where the user chose before, with their direction and
+     play *)
   let rec drive ~show_moves_list ~get_move ~show_play ~arena previous_positions
       position direction played =
     let open Lts.Interactive_build in
@@ -39,8 +37,7 @@ module Drive (Arena : Lts_kind.SINGLE_RESULT_ARENA) = struct
           Moves_manager.remove_last_moves 1;
           show_play played;
           continue previous_positions position direction played in
-    (* The arena has no configuration beyond its position: it is what the
-       Configuration tab and the play panel's readout show. *)
+    (* The arena has no configuration beyond its position *)
     let position_json = TypingLTS.position_to_yojson position in
     Display_config.set_config_editor_text
       (Yojson.Safe.pretty_to_string position_json);

@@ -1,9 +1,9 @@
-(* ==================================================
-   EDITOR_MANAGER: the per-participant editor registry
-   ==================================================
-   Reads the sources of the participant cards through window.cavocCards,
-   the registry that front/common.js (cavocBuildCards) maintains: one entry
-   per card, holding the participant's name and its two ACE editors.
+(* ============================================
+   EDITOR_MANAGER: ACE editor instance management
+   ============================================
+   Manages references to code and signature editor instances:
+   - fetch_participant_sources: Retrieves the code and the signature of each
+     card, through window.cavocCards (front/common.js)
 *)
 
 open Js_of_ocaml

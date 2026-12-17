@@ -1,20 +1,14 @@
 (* =====================================================
    COMPOSE_DRIVER: the par-layer interaction loop
    =====================================================
-   Drives the open composition of two modules at its par layer, one move per
-   step, so the internal chattering is shown instead of being iterated away
-   (doc/web.md, stage 2). *)
-(* Synchronizations are not choices: they auto-play at the pace of the
-   chattering control of the Options menu, and only external moves ask the
-   user. *)
-(* It exists because Lts.Interactive_build is written over Strategy.LTS, which
-   the par layer is not. *)
+   Drives the open composition of two modules at its par layer, so that the
+   internal chattering is shown move by move. *)
 
 open Js_of_ocaml
 open Js_of_ocaml_lwt
 
-(* What the chattering control (front/common.js, window.cavocChattering)
-   says to do with the next synchronization. *)
+(* The setting of the chattering control of the Options menu
+   (window.cavocChattering) *)
 type chattering_setting =
   | Auto of float
   (* delay in seconds *)
@@ -37,12 +31,8 @@ let chattering_setting () =
           Js.Unsafe.get control (Js.string "delayMs") in
         Auto (Js.Optdef.case delay_ms (fun () -> 0.4) (fun ms -> ms /. 1000.)))
 
-(* Waits for the chattering control to release the next synchronization: the
-   delay in auto mode, the user in step mode, Stop interrupting either and Back
-   going back to the user's last choice. *)
-(* The setting is re-read after every wait, so flipping the control takes
-   effect on the very next synchronization. *)
-(* [rendered] is what keeps the pause from re-rendering on every re-read. *)
+(* pace_chattering () waits for the chattering control to release the next
+   synchronization, rendered being true when the pause is already shown *)
 let rec pace_chattering ?(rendered = false) () :
     [ `Play | `Interrupted | `Back ] Lwt.t =
   let button_click button_id result =
@@ -69,8 +59,7 @@ let rec pace_chattering ?(rendered = false) () :
       if not rendered then
         Moves_display.render_choice_list ~caption:"Chattering paused"
           [ (0, "next ▸ play one synchronization") ];
-      (* The wait also times out to re-read the setting, so switching
-         from step back to auto releases a pending pause. *)
+      (* Times out to re-read the setting *)
       let%lwt outcome =
         Lwt.pick
           ((let%lwt () = Lwt_js.sleep 0.25 in
@@ -96,13 +85,9 @@ struct
   let show_name_at namectx =
     Composition.TypingLTS.Moves.Renaming.Namectx.show_name_in namectx
 
-  (* The interaction loop, mirroring Lts.Interactive_build with the active
-     branch split by the kind of comp_move. *)
-  (* show_moves_list and get_move are Evaluate_code's own callbacks, so the
-     choice panel behaves exactly as in single mode. *)
-  (* previous_pas_confs holds the passive configurations where the user chose
-     before, the most recent first, each with the number of moves shown then;
-     moves_shown is the number of moves shown now. *)
+  (* The interaction loop, mirroring Lts.Interactive_build. previous_pas_confs
+     holds the passive configurations where the user chose before, each with the
+     number of moves shown then *)
   let rec drive ~show_moves_list ~get_move ~show_outcome previous_pas_confs
       moves_shown (conf : Composition.conf) : Lts.Interactive_build.outcome Lwt.t
       =
@@ -115,8 +100,7 @@ struct
           Moves_manager.remove_last_moves (moves_shown - moves_shown_then);
           continue previous_pas_confs moves_shown_then
             (Composition.Passive pconf) in
-    (* Once Proponent has stopped no move is left, so the user can only go back
-       or quit. *)
+    (* Once Proponent has stopped, the user can only go back or quit *)
     let stopped outcome =
       show_outcome outcome;
       match previous_pas_confs with
@@ -136,8 +120,6 @@ struct
             let move_string =
               Composition.string_of_comp_move_from aconf comp_move in
             if Composition.comp_move_is_sync comp_move then begin
-              (* The pace gates the synchronization being revealed, so in
-                 step mode nothing appears until the user releases it. *)
               let%lwt pace = pace_chattering () in
               match pace with
               | `Interrupted ->

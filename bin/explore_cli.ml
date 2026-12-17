@@ -110,8 +110,7 @@ let get_number_filename () =
   | (Explore, true) -> 1 (* no mli *)
   | (Compare, false) -> 3 (* one common mli for both modules *)
   | (Compare, true) -> 2 (* no mli *)
-  (* Composition links two modules through a signature, so each needs its
-     own: the first's is the shared interface, the second's is public. *)
+  (* two modules and their mli *)
   | (Compose, false) -> 4
   | (Compose, true) ->
       Util.Error.fail_error
@@ -148,8 +147,7 @@ let run_interaction (type a)
     | line ->
         let askagain = fun () -> ask rangestr f in
         f askagain line in
-  (* Like [ask], but reports the user leaving instead of terminating the
-     process, so that get_move can answer Quit. *)
+  (* Like ask, but returns None when the user leaves *)
   let rec ask_or_quit rangestr f =
     Printf.printf "(%s/exit) %!" rangestr;
     match String.trim (read_line ()) with
@@ -232,8 +230,6 @@ let open_lexbuf filename =
   Lexing.set_filename exprBuffer filename;
   exprBuffer
 
-(* The interaction loop resolves non-determinism by running the evaluation
-   monad, whatever LTS it is driving. *)
 module MakeRunLts (LTS : Lts.Strategy.LTS with type 'a EvalMonad.r = 'a) =
 struct
   include LTS
@@ -243,9 +239,6 @@ struct
     UserMonad.return (Lts.Interactive_build.Chose (EvalMonad.run m))
 end
 
-(* The modes differ only in the LTS they build and in how its initial
-   configuration is parsed; composition builds a composite rather than a
-   single LTS, which is why the LTS is built per mode. *)
 let build_strategy kind_lts =
   check_number_filenames ();
   match !is_mode with

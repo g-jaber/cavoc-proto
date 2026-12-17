@@ -1,11 +1,15 @@
 (* =============================================
    LTS_CONFIG: LTS configuration from the scenario
    =============================================
-   Reads the LTS options of the current scenario and builds a kind_lts
-   record. The state of record is the JS scenario object
-   (window.cavocScenario, front/scenario.js): the Options menu edits it in
-   sandbox mode and the tutorial levels overwrite it, so nothing here reads
-   the DOM.
+   Constructs LTS configuration by reading the options of the scenario
+   (window.cavocScenario, front/scenario.js):
+   - generate_kind_lts: Reads the options
+     and builds a kind_lts record with:
+     * Programming language (RefML)
+     * Symbolic or concrete evaluation
+     * Evaluation strategy (Direct or CPS)
+     * Restrictions (Visibility, Well-Bracketing, Innocence, Exception-Free)
+   - scenario_mode: Reads the mode of the scenario
 *)
 
 open Js_of_ocaml
@@ -24,9 +28,8 @@ let scenario_options () =
         Js.Unsafe.get scenario (Js.string "options") in
       Js.Optdef.case options (fun () -> None) (fun options -> Some options))
 
-(* The mode of the current scenario: "single" unless the scenario object says
-   otherwise. Evaluate_code dispatches on it — "compose" runs the open
-   composition of the first two cards. *)
+(* The mode of the current scenario, "single" unless the scenario object says
+   otherwise *)
 let scenario_mode () =
   let scenario : 'a Js.Optdef.t =
     Js.Unsafe.get Js.Unsafe.global (Js.string "cavocScenario") in

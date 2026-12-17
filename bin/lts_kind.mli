@@ -42,9 +42,9 @@ module type SINGLE_RESULT_ARENA = sig
   val initial_position : Lexing.lexbuf -> TypingLTS.position
 
   (* The moves of the given direction offered at a position: the well-typed
-     ones the play so far still leaves definable. *)
-  (* The prototype does not consume answered continuations, so moves answering
-     them are still offered though neither participant can implement them. *)
+     ones the play so far still leaves definable. Beware that answered
+     continuations are not consumed, so moves answering them are still
+     offered *)
   val offered_moves :
     arena:TypingLTS.position ->
     TypingLTS.position ->

@@ -1,30 +1,23 @@
 (* ==================================================
-   MOVES_DISPLAY: the choice panel
+   MOVES_DISPLAY: Interactive move selection UI
    ==================================================
-   The interaction only ever asks the user one kind of question - pick one of
-   n alternatives - and this module renders it: the available moves, and the
-   configurations a symbolic evaluation split into (Evaluate_code.choose_conf)
-   go through the same rows.
-
-   - render_choice_list: fills the panel with clickable rows; clicking a row
-     plays it, focusing it previews it (on_focus)
-   - wait_choice: waits for the user to click a row, Stop or Back
-   - generate_clickables / get_chosen_move: the move instance, with the
-     subject highlight as its preview
+   Manages the display and selection of available moves:
+   - highlight_subject: Marks the variable being modified
+   - generate_clickables: Creates interactive UI elements
+     for each available move
+   - get_chosen_move: Waits for user to click and select a move
+     (returns Lwt promise for async handling)
+   - render_choice_list: Fills the panel with one clickable row per alternative
+   - wait_choice: Waits for the user to click a row, Stop or Back
 *)
 
 open Js_of_ocaml
 open Js_of_ocaml_lwt
 open Lwt.Infix
 
-(* The buttons that abandon the current interaction: the single interrupt
-   path. Changing scenario or file during a run goes through Stop too
-   (front/scenario.js clicks it). *)
+(* The buttons that abandon the current interaction *)
 let interrupt_buttons = [ "stop-btn" ]
 
-(* The entries of the cards' live panels carry their name as data-name
-   (Display_config.entry_html); the subject of the focused move is found by
-   it, wherever its card is. *)
 let remove_class_everywhere class_name =
   Dom_html.document##querySelectorAll (Js.string ("." ^ class_name))
   |> Dom.list_of_nodeList
@@ -73,10 +66,7 @@ let choice_rows moves_list =
 
 let focus_row row = ignore (Js.Unsafe.meth_call row "focus" [||])
 
-(* The row of the panel that last held the keyboard. The arrow keys and Enter
-   only work while a row has focus, and clicking a row is playing it — so a
-   click on the panel's chrome (caption, background, hint) is the gesture
-   that hands the keyboard back, to this row (render_choice_list wires it). *)
+(* The row of the panel that last held the keyboard *)
 let last_focused_row_id : string option ref = ref None
 
 let focus_remembered_row () =
@@ -118,21 +108,15 @@ let move_focus delta =
       | None -> ()
       | Some row -> ignore (Js.Unsafe.meth_call row "focus" [||])
 
-(* Fills the choice panel with one clickable row per alternative. Clicking a
-   row is choosing it (wait_choice below picks the clicks up); focusing one
-   calls [on_focus id], which is where previews plug in - the subject
-   highlight for moves, the configuration display for symbolic branches.
-   The rows are buttons, so Enter on the focused row is natively a click;
-   the arrow keys and Escape are wired here. *)
+(* Fills the choice panel with one clickable row per alternative, focusing a row
+   calling on_focus id *)
 let render_choice_list ?caption ?(on_focus = fun (_ : int) -> ())
     (rows : (int * string) list) =
   (match caption with Some text -> set_caption text | None -> ());
   let moves_list = Dom_html.getElementById "moves-list" in
   moves_list##.innerHTML := Js.string "";
   last_focused_row_id := None;
-  (* Clicking the panel anywhere but on a row hands the keyboard back to the
-     rows without playing anything. Assigning the onclick property anew on
-     each render keeps the handlers from piling up. *)
+  (* Clicking the panel outside of the rows gives the focus back to the rows *)
   (match Dom_html.getElementById_opt "choice-panel" with
   | None -> ()
   | Some panel ->
@@ -147,8 +131,7 @@ let render_choice_list ?caption ?(on_focus = fun (_ : int) -> ())
             in
             if not clicked_row then focus_remembered_row ();
             Js._true));
-  (* Keyboard control while focus is inside the panel. Scoped to the list so
-     it never interferes with typing in the editors. *)
+  (* The arrow keys and Escape, scoped to the list *)
   moves_list##.onkeydown :=
     Dom_html.handler (fun e ->
         match e##.keyCode with
@@ -170,8 +153,7 @@ let render_choice_list ?caption ?(on_focus = fun (_ : int) -> ())
       row##.id := Js.string (Printf.sprintf "choice_%d" id);
       row##setAttribute (Js.string "data-choice-id")
         (Js.string (string_of_int id));
-      (* A text node: [label] is a pretty-printed move, which may contain '<'
-         and '&'. *)
+      (* A text node, since label may contain '<' and '&' *)
       row##.textContent := Js.some (Js.string label);
       ignore
         (Dom.addEventListener row Dom_html.Event.focus
@@ -183,8 +165,7 @@ let render_choice_list ?caption ?(on_focus = fun (_ : int) -> ())
       if index = 0 then first_row := Some row;
       Dom.appendChild moves_list row)
     rows;
-  (* Focus the first row so the keyboard drives the panel straight away,
-     and so its preview shows. *)
+  (* Focusing the first row also shows its preview *)
   match !first_row with
   | Some row -> ignore (Js.Unsafe.meth_call row "focus" [||])
   | None -> ()
@@ -205,9 +186,7 @@ let choice_id_of_row row =
   |> Js.Opt.to_option
   |> fun o -> Option.bind o (fun s -> int_of_string_opt (Js.to_string s))
 
-(* Waits for the user to answer the choice panel: a click on a row (Enter on
-   a focused row is a click too) chooses it, a click on an interrupt button
-   abandons the interaction, a click on Back takes back the user's last move. *)
+(* Waits for the user to click a row, an interrupt button or Back *)
 let wait_choice () =
   let open Interaction_signals in
   match Dom_html.getElementById_opt "moves-list" with
@@ -235,8 +214,7 @@ let wait_choice () =
         | None -> []
         | Some btn -> [ Lwt_js_events.click btn >>= fun _ -> Lwt.return Went_back ]
       in
-      (* [pick] cancels the losing threads: without that, their click listeners
-         pile up across rounds. *)
+      (* pick cancels the other threads, removing their click listeners *)
       Lwt.pick (choices @ interrupts @ back)
 
 (* The move instance of the choice panel: rows labelled by the move's pretty

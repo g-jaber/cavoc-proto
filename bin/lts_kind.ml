@@ -3,10 +3,12 @@
    ================================================
    Core types and builders for LTS configuration:
    - Type definitions: oplang, control_structure, restriction, kind_lts
-   - build_lts: Instantiates the appropriate LTS module
-   - build_intlts: Creates intermediate language LTS
-   - build_oplang: Creates operational language module
-   - build_interactive_build: Creates interactive evaluation builder
+   - build_concrete_lts: Instantiates the concrete LTS
+   - build_symbolic_lts: Instantiates the symbolic LTS
+   - build_compose_lts: Instantiates the composition of two modules
+   - build_arena: Instantiates the arena of a signature
+   - build_oplang, build_intlang: Create the operational and interactive
+     language modules
 *)
 
 type oplang = RefML [@@deriving yojson]
@@ -49,14 +51,8 @@ module type SINGLE_RESULT_COMPOSITION_WITH_INIT =
 module type SINGLE_RESULT_ARENA = sig
   module TypingLTS : Lts.Typing.LTS
 
-  (* The arena a signature declares, with no implementation on either
-     side. *)
   val initial_position : Lexing.lexbuf -> TypingLTS.position
 
-  (* The moves of the given direction provided at a position: the well-typed
-     ones the play so far still leaves definable. *)
-  (* The prototype does not consume answered continuations, so moves answering
-     them are still provided though neither participant can implement them. *)
   val offered_moves :
     arena:TypingLTS.position ->
     TypingLTS.position ->
@@ -65,8 +61,6 @@ module type SINGLE_RESULT_ARENA = sig
     (TypingLTS.Moves.pol_move * TypingLTS.Moves.Renaming.t * TypingLTS.position)
     list
 
-  (* The two participants the play defines, the moves chronological and in the
-     module's own polarity; None until that side has been played. *)
   val synthesize_module_source :
     TypingLTS.position -> TypingLTS.Moves.pol_move list -> string option
 
@@ -77,8 +71,6 @@ end
 module type SINGLE_RESULT_LTS_WITH_CLIENT = sig
   include SINGLE_RESULT_LTS_WITH_INIT
 
-  (* The source of the client whose play is the recorded one, None until the
-     module has been played against; absent where no synthesis exists. *)
   val synthesize_client_source :
     (TypingLTS.position -> TypingLTS.Moves.pol_move list -> string option)
     option
@@ -108,8 +100,7 @@ let build_intlang_multi kind (module OpLang : MULTI_OPLANG) :
       let module CpsLang = Lang.Cps.MakeComp (OpLang) () in
       (module Lang.Interactive.Make (CpsLang))
 
-(* The definability-equipped stack: the concrete CPS language, its typing LTS,
-   and the two syntheses over it. *)
+(* The concrete CPS language with its typing LTS, and the syntheses over it *)
 module MakeDefinabilityStack () = struct
   module OpLang = Refml.Definability.WithAValConcrete (Util.Monad.ListB)
   module Languages = Lang.Definability.MakeWithDirectStyle (OpLang) ()
@@ -118,7 +109,7 @@ module MakeDefinabilityStack () = struct
   module TypingLTS = Ogs.Typing.Make (IntLang)
   module Namectx = IntLang.IEnv.Renaming.Namectx
 
-  (* An extra memory over this stack. *)
+  (* An extra memory over the moves of TypingLTS *)
   module type MEMORY = sig
     include
       Lts.Extra_memory.EXTRA_MEMORY
@@ -139,8 +130,7 @@ module MakeDefinabilityStack () = struct
          and type oplang_value = Refml.Syntax.value
   end
 
-  (* The syntheses run over the plain typing LTS whatever restriction the
-     interaction runs under, the enriched ones sharing its moves. *)
+  (* The syntheses run over the typing LTS without restriction *)
   let plain_position ~storectx ~namectxP ~namectxO =
     TypingLTS.init_pas_pos storectx namectxP namectxO
 
@@ -248,9 +238,8 @@ module MakeDefinabilityStack () = struct
             ~namectxO:(RunTypingLTS.get_namectxO position))
   end
 
-  (* The direct-style stack over the same operational language: its plays
-     are translated into CPS for the syntheses, the evaluation contexts becoming
-     continuations. *)
+  (* The direct-style language, whose plays are translated into CPS for the
+     syntheses *)
   module DirectLang = Languages.Direct
   module DirectTypingLTS = Ogs.Typing.Make (DirectLang)
 
@@ -298,8 +287,7 @@ let check_composition_in_cps kind =
   if kind.control = DirectStyle then
     failwith "Composition is only available in CPS."
 
-(* Direct style is intrinsically well-bracketed: well-bracketing needs no
-   enforcement, and visibility is enforced by the stack-based LTS alone. *)
+(* Direct style is well-bracketed by construction *)
 let build_direct_style_lts kind : (module SINGLE_RESULT_LTS_WITH_CLIENT) =
   check_innocence_in_cps kind;
   let module Stack = MakeDefinabilityStack () in
@@ -325,8 +313,6 @@ let build_direct_style_lts kind : (module SINGLE_RESULT_LTS_WITH_CLIENT) =
     let module Restricted = WithExceptionFree (TypingLTS) in
     Restricted.lts
 
-(* The CPS stack carries the definability-equipped language, so that the
-   interaction can be synthesized back into a client program. *)
 let build_cps_lts kind : (module SINGLE_RESULT_LTS_WITH_CLIENT) =
   let module Stack = MakeDefinabilityStack () in
   let module TypingLTS = Stack.TypingLTS in
@@ -409,9 +395,6 @@ struct
          (RunTypingLTS.generate_moves position direction))
 end
 
-(* Both participants being synthesized, visibility and well-bracketing are
-   forced here rather than read off the options, which the page locks; the
-   control structure is the options'. *)
 let build_arena kind : (module SINGLE_RESULT_ARENA) =
   let module Stack = MakeDefinabilityStack () in
   match kind.control with
@@ -509,8 +492,7 @@ let build_compose_lts kind : (module SINGLE_RESULT_COMPOSITION_WITH_INIT) =
       let module Restricted =
         WithInnocence (Ogs.Vis_lts.MakeNameIndexed (ProductLTS)) in
       Restricted.lts
-  (* Direct style is intrinsically well-bracketed: well-bracketing needs no
-     enforcement, and visibility is enforced by the stack-based LTS alone. *)
+  (* Direct style is well-bracketed by construction *)
   | (true, false, DirectStyle) ->
       (module Ogs.Compose_lts.Make (IntLang) (TypingLTS) (TypingLTS))
   | (_, true, DirectStyle) ->
@@ -559,8 +541,7 @@ let build_symbolic_lts kind : (module MULTI_RESULT_LTS_WITH_INIT) =
       let module Restricted =
         WithInnocence (Ogs.Vis_lts.MakeNameIndexed (ProductLTS)) in
       Restricted.lts
-  (* Direct style is intrinsically well-bracketed: well-bracketing needs no
-     enforcement, and visibility is enforced by the stack-based LTS alone. *)
+  (* Direct style is well-bracketed by construction *)
   | (true, false, DirectStyle) ->
       (module Ogs.Ogslts.MakeWithInit (IntLang) (TypingLTS))
   | (_, true, DirectStyle) ->

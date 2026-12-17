@@ -4,13 +4,10 @@
    Tracks and displays the history of execution steps:
    - previous_moves: List of moves chosen by the user
    - add_move: Records a new move and updates display
+   - add_sync_move: Records a synchronization of a composition
    - remove_last_moves: Removes the most recent moves and updates display
    - flush_moves: Clears all moves for next evaluation
    - display_previous_moves: Updates the UI with move history
-
-   The History window shows the moves by row: one flat public lane on the
-   single-module page, a public and a shared row on a composition's
-   (doc/web.md).
 *)
 
 open Js_of_ocaml
@@ -18,7 +15,7 @@ open Js_of_ocaml
 (* Whether a move is public or shared, i.e. which row its chip lands on. *)
 type lane = Public | Shared
 
-(* Reverse chronological order, so recording a move stays O(1). *)
+(* In reverse chronological order *)
 let previous_moves : (lane * string * string) list ref = ref []
 
 let chip_html chip_class move =

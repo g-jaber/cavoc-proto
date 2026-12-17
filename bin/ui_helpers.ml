@@ -3,8 +3,9 @@
    ========================================
    Provides basic functions for DOM manipulation and output handling:
    - set_button_enabled: Toggles a button between its enabled and disabled
-     presentation, via the "btn-disabled" class rather than inline styles
+     presentation
    - set_element_locked: The same for a whole section of controls
+   - show_tab: Switches the visible configuration tab
    - print_to_output: Appends formatted text to the console div
    - html_escape: Escapes special characters for safe HTML display
 *)
@@ -33,9 +34,7 @@ let set_button_enabled ?(title = default_disabled_title) id state =
       end
 
 (* A section of controls the page has made inert, described by this class in
-   front/option_window.css. Unlike a disabled button this leaves the element's
-   own attributes alone, so it does not fight the locks front/scenario.js sets
-   on the individual checkboxes. *)
+   front/option_window.css *)
 let locked_class = Js.string "locked"
 
 let set_element_locked id locked =
@@ -46,10 +45,7 @@ let set_element_locked id locked =
       else element##.classList##remove locked_class
 
 (* Switches the visible configuration tab to the one whose content div has id
-   [name] (config / ienv / store / histo / console). Delegates to cavocShowTab
-   in front/common.js, the single implementation the tab buttons also use, so
-   the OCaml side can bring a tab forward - e.g. the Console when something is
-   written there. *)
+   name, through cavocShowTab in front/common.js *)
 let show_tab (name : string) : unit =
   Js.Unsafe.fun_call
     (Js.Unsafe.get Js.Unsafe.global "cavocShowTab")

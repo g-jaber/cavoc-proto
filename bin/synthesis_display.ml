@@ -1,8 +1,9 @@
 (* =============================================
    SYNTHESIS_DISPLAY: the synthesized programs
    =============================================
-   Shows the programs the interaction defines: the Client tab of the
-   single-module page, and the two read-only cards of the synthesis page. *)
+   Shows the programs the interaction defines, in the Client tab and in the
+   cards of the synthesis page.
+*)
 
 open Js_of_ocaml
 
@@ -45,8 +46,8 @@ let set_client_code text : unit =
 let reset () = set_client_code ("(* " ^ waiting_line ^ " *)")
 let display_no_client reason = set_client_code ("(* " ^ reason ^ " *)")
 
-(* The synthesis fails outside the definable fragment, so it is run
-   here, where its reason can be shown in place of the code. *)
+(* Outside of the definable fragment, the reason of the failure is shown in
+   place of the code *)
 let display_synthesized_client synthesize =
   match synthesize () with
   | None -> reset ()

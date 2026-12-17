@@ -12,9 +12,9 @@ let project_root =
     if base = "bin" then Filename.dirname cwd
     else cwd
   in
-  Printf.printf "Dossier racine du projet détecté : %s\n%!" root;
+  Printf.printf "Detected project root folder: %s\n%!" root;
   root
-let () = Printf.printf "Dossier racine du projet : %s\n%!" project_root
+let () = Printf.printf "Project root folder: %s\n%!" project_root
 
 (*Create the list of files that can be load*)
 let list_files_in_dir dir =
@@ -23,7 +23,7 @@ let list_files_in_dir dir =
     let file_list = Array.to_list files in
       List.sort String.compare file_list
   with e ->
-      Printf.printf "Erreur lors de la lecture du dossier %s : %s\n%!" dir (Printexc.to_string e);
+      Printf.printf "Error while reading the folder %s: %s\n%!" dir (Printexc.to_string e);
       []
 
 (* Handles the API request to list files: reads "tuto" or "test" based on query param *)
@@ -32,7 +32,7 @@ let list_files_handler _conn req _body =
   let dir_name = 
     match Uri.get_query_param uri "dir" with
     | Some "test" -> "test"
-    | _ -> "tuto" (* Par défaut, on sert le tuto pour la sécurité *)
+    | _ -> "tuto" (* Any other value lists the tuto folder, so that no other folder can be listed *)
   in
   let dir = Filename.concat project_root dir_name in
   
@@ -47,7 +47,6 @@ let callback switch _conn (req : Request.t) (body : Cohttp_lwt.Body.t) =
   let uri_path = Request.uri req |> Uri.path in
   match uri_path with
   | "/list_files" -> list_files_handler _conn req body
-  (* Condition de course ? *)
   | "/stop" -> let* _ = Lwt_switch.turn_off switch in Server.respond_string ~status:`OK ~body:"" ()
   | _ ->
       (* Logic to serve static files (HTML, JS, CSS) *)
@@ -85,16 +84,16 @@ let start_server () =
   let server = Server.make ~callback:(callback switch) () in
   Lwt.catch
     (fun () ->
-      Printf.printf " Serveur démarré sur http://localhost:8000/front/index.html\n%!";
+      Printf.printf " Server started on http://localhost:8000/front/index.html\n%!";
       Server.create ~stop:stop_thread ~mode server)
     (function
       (* Specific handling if port 8000 is blocked *)
       | Unix.Unix_error (Unix.EADDRINUSE, "bind", _) ->
-          Printf.eprintf " Erreur : le port 8000 est déjà utilisé.\n";
-          Printf.eprintf " Fermez l'autre instance du serveur avant de relancer.\n";
+          Printf.eprintf " Error: port 8000 is already in use.\n";
+          Printf.eprintf " Close the other instance of the server before restarting it.\n";
           exit 1
       | e ->
-          Printf.eprintf " Erreur inattendue : %s\n" (Printexc.to_string e);
+          Printf.eprintf " Unexpected error: %s\n" (Printexc.to_string e);
           exit 1)
 
 let () = Lwt_main.run (start_server ())

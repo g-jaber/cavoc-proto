@@ -2,10 +2,6 @@
    INTERACTION_SIGNALS: Control-flow types for the UI
    ==================================================
    Describes what the user did with the choice panel.
-
-   This is the page's own vocabulary: it also covers the cases where the page
-   is not in the state we expect. Evaluate_code translates it into the
-   vocabulary of the interaction loop, Lts.Interactive_build.user_action.
 *)
 
 (* Outcome of asking the user to pick one of the rows of the choice panel. *)

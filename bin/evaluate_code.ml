@@ -7,7 +7,7 @@
      * Initializes LTS with chosen configuration
      * Coordinates callbacks for displaying moves,
        configuration, and move history
-     * Implements the step-by-step evaluation loop
+     * Runs the step-by-step evaluation loop
    - Integrates all other modules to provide full
      interactive evaluation experience
 *)
@@ -24,7 +24,7 @@ end
 let show_move player move = Moves_manager.add_move player move
 let show_conf conf : unit = Display_config.display_conf conf
 
-(* Proponent stopping is worth a modal, shown as soon as it happens. *)
+(* Shows the outcome of the interaction in a modal *)
 let show_outcome (outcome : Lts.Interactive_build.outcome) =
   let open Lts.Interactive_build in
   let text =
@@ -36,8 +36,7 @@ let show_outcome (outcome : Lts.Interactive_build.outcome) =
   let message = Js.string text in
   Js.Unsafe.global##onSuccess (Js.Unsafe.inject message)
 
-(* Logs why the interaction stopped, Proponent stopping having been shown by
-   show_outcome already. *)
+(* Logs why the interaction stopped *)
 let report_interaction_end (outcome : Lts.Interactive_build.outcome) =
   Ui_helpers.print_to_output (Lts.Interactive_build.string_of_outcome outcome);
   Lwt.return_unit
@@ -79,16 +78,13 @@ let get_move n =
       Lwt.fail (Failure msg)
 
 (* What to show for one of the configurations the user is browsing. *)
-(* Terminal branches carry their own explanation, so that Proponent stopping
-   and the program diverging stay distinguishable. *)
 type conf_preview =
   | Runnable of Yojson.Safe.t  (** the passive configuration to display *)
   | Terminal of string  (** why this branch has no continuation *)
 
-(* Choosing between the configurations a symbolic evaluation split into goes
-   through the same panel as the moves. *)
-(* Focusing a row previews the configuration it stands for, clicking it
-   continues there. *)
+(* choose_conf confs asks the user to choose between the configurations a
+   symbolic evaluation split into, focusing a row previewing its
+   configuration *)
 let choose_conf confs =
   let open Lts.Interactive_build in
   let nconf = List.length confs in
@@ -98,8 +94,6 @@ let choose_conf confs =
   else
     match Dom_html.getElementById_opt "moves-list" with
     | None ->
-        (* This page offers no choice panel, so waiting for a click that
-           cannot happen would hang the interaction. *)
         Ui_helpers.print_to_output
           (Printf.sprintf
              "No choice panel on this page: selecting the first of %d \
@@ -178,8 +172,6 @@ let participant_lexbuf participant ~ext text =
   lexbuf
 
 (* The open composition of the first two cards, module then client. *)
-(* It runs on the concrete stack, driven at its par layer so the internal
-   chattering shows. *)
 let evaluate_composition kind_lts module_participant client_participant =
   let (module Composition) = Lts_kind.build_compose_lts kind_lts in
   let module Driver = Compose_driver.Drive (Composition) in
@@ -198,9 +190,7 @@ let evaluate_composition kind_lts module_participant client_participant =
          ~client_sig:
            (participant_lexbuf client_participant ~ext:".mli"
               client_participant.Editor_manager.signature_code)
-           (* A second buffer on the module's signature, which is read
-              twice: as the module's exports, then as the client's
-              imports. *)
+           (* A second buffer on the module's signature: see Ogs.Compose_lts. *)
          ~imported_sig:
            (participant_lexbuf module_participant ~ext:".mli"
               module_participant.Editor_manager.signature_code)) in
@@ -227,7 +217,6 @@ let evaluate_synthesis participant =
       position Arena.TypingLTS.Moves.Input [] in
   match outcome with
   | Lts.Interactive_build.Prop_stopped ->
-      (* The arena, not a program, is what has run out of moves here. *)
       Ui_helpers.print_to_output "The arena offers no move at this position.";
       Lwt.return_unit
   | outcome -> report_interaction_end outcome
@@ -236,8 +225,6 @@ let evaluate_code () =
   Moves_manager.flush_moves ();
   Synthesis_display.reset ();
 
-  (* Single-module exploration runs over the leftmost card, a compose scenario
-     over the first two, module then client. *)
   match
     (Lts_config.scenario_mode (), Editor_manager.fetch_participant_sources ())
   with
@@ -296,8 +283,7 @@ let evaluate_code () =
         let init_pconf =
           OGS_LTS.lexing_init_pconf lexBuffer_code lexBuffer_sig in
 
-        (* Refreshed at the user's moves only: a Proponent move leaves the client
-       unchanged, the synthesis dropping the response it has not answered. *)
+        (* The synthesized client is refreshed at the Input moves only *)
         let initial_position = OGS_LTS.get_passive_pos init_pconf in
         let recorded_moves = ref [] in
         let refresh_synthesized_client =
