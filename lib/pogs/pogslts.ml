@@ -1,5 +1,5 @@
-(* The Opponent chooses the value of every public location when it plays,
-   and the Player answers with its whole ground heap made public. *)
+(* The POGS LTS, where Player makes its whole ground heap public, and Opponent
+   chooses the value of every public location *)
 module Make (Lang : Lang.Interactive.LANG_WITH_INIT) :
   Lts.Strategy.LTS_WITH_INIT
     with module EvalMonad = Lang.EvalMonad
@@ -43,8 +43,8 @@ module Make (Lang : Lang.Interactive.LANG_WITH_INIT) :
   let get_active_pos (act_conf : active_conf) = act_conf.pos
   let get_passive_pos (pas_conf : passive_conf) = pas_conf.pos
 
-  (* Levels go first to the locations the move mentions, then to the ground
-     ones of the heap. *)
+  (* The de Bruijn levels of the locations mentioned by the move come before
+     those of the other ground locations of the heap *)
   let p_trans (act_conf : active_conf) =
     let open EvalMonad in
     let namectxO = Lang.IEnv.im act_conf.ienv in
@@ -58,8 +58,8 @@ module Make (Lang : Lang.Interactive.LANG_WITH_INIT) :
     let ienv = Lang.IEnv.copairing act_conf.ienv ienv in
     return (move, ({ store; ienv; pos } : passive_conf))
 
-  (* An Input move keeps the environment of the type and polymorphic names
-     only, in step with the Player context of the position it reaches. *)
+  (* After an Input move, the interactive environment keeps only the type and
+     polymorphic names, as the Player name context of the position *)
   let concretize (pas_conf : passive_conf) a_nf weakening =
     let (opconf, ienv) =
       Lang.concretize_a_nf pas_conf.store pas_conf.ienv (a_nf, weakening) in

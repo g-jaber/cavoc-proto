@@ -6,8 +6,8 @@ module Make (IntLang : Lang.Interactive.LANG) : sig
        and type Moves.copattern =
         IntLang.abstract_normal_form * IntLang.IEnv.Renaming.Namectx.t
 
-  (* The thinning Γ_P↾ ↪ Γ_P keeping the type and polymorphic names, along
-     which an Input move resets the Player context. *)
+  (* reset_thinning Γₚ is the thinning of Γₚ keeping only its type and
+     polymorphic names, used to reset Γₚ after an Input move *)
   val reset_thinning : Moves.Renaming.Namectx.t -> Moves.Renaming.t
 end = struct
   (* POGS relates heaps a posteriori, so moves are compared without them. *)

@@ -1,6 +1,5 @@
-(* Single-play definability: synthesizing from an innocent view function a
-   program of the concrete language, the lexically threaded pending
-   continuation acting as the well-bracketing stack. *)
+(* This file synthesizes a program of the programming language from a view
+   function *)
 
 module Make
     (InteractiveOps : Lang.Definability.INTERACTIVE_OPS)
@@ -20,8 +19,8 @@ module Make
          and type oplang_term = InteractiveOps.term
          and type oplang_pattern = InteractiveOps.source_pattern
          and type oplang_value = InteractiveOps.value) : sig
-  (* The client program of a strategy opening with an initial move, its own Player move
-     at the empty view. *)
+  (* synthesize_client_program returns the program of the client strategy that
+     starts with the given Player move *)
   val synthesize_client_program :
     ViewFunction.t ->
     ViewFunction.ExtraMemory.state ->
@@ -33,8 +32,8 @@ module Make
     InteractiveOps.Renaming.Namectx.Names.name option ->
     InteractiveOps.term
 
-  (* The value implementing each initial Player name, in context order; the
-     private declarations are added by the module packaging, not here. *)
+  (* synthesize_module_program returns the value of each Player name of the
+     position, in the order of the name context *)
   val synthesize_module_program :
     ViewFunction.t ->
     ViewFunction.ExtraMemory.state ->
@@ -44,8 +43,9 @@ module Make
     Util.Pmap.pmap ->
     (InteractiveOps.Renaming.Namectx.Names.name * InteractiveOps.value) list
 
-  (* The client of a module, from the play recorded against it, with its
-     last Opponent move removed, and dualized. *)
+  (* synthesize_client_program_of_play pos s returns the program of the client
+     that plays the dual of the play s of a module, without its last Opponent
+     move *)
   val synthesize_client_program_of_play :
     ?final_move:
       InteractiveOps.Renaming.Namectx.t * ViewFunction.TypingLTS.Moves.move ->
@@ -54,9 +54,9 @@ module Make
     (InteractiveOps.Renaming.Namectx.Names.name -> InteractiveOps.value) ->
     InteractiveOps.term option
 
-  (* Dually, the module the same play is recorded against, with its last
-     Player move removed, and the final memory state its private declarations
-     are read from. Its Opponent context must be empty. *)
+  (* synthesize_module_program_of_play pos s returns the values of the module
+     that plays s without its last Player move, and the final state of its extra
+     memory. We suppose that the Opponent name context of pos is empty *)
   val synthesize_module_program_of_play :
     ViewFunction.TypingLTS.position ->
     ViewFunction.TypingLTS.Moves.pol_move list ->
@@ -69,8 +69,8 @@ end = struct
   module Namectx = Renaming.Namectx
   module Play = ViewFunction.Play
 
-  (* The state at a program point, carrying the P-view with its two view-local
-     contexts and the value of each non-continuation O-name. *)
+  (* A scope records the P-view at a point of the program, its two name
+     contexts, and the value of each Opponent name that is not a continuation *)
   type definability_scope = {
     initial_namectxP: Namectx.t;
     view: ViewFunction.view_play;
@@ -85,15 +85,15 @@ end = struct
   let subject_is_continuation move =
     Namectx.Names.is_cname (Moves.get_subject_name move)
 
-  (* The weakening of the memory's final provided context after the view's
-     Opponent names, as in a stored Player move. *)
+  (* The provided names come after the Opponent names of the view, as in a
+     stored Player move *)
   let provided_context_weakening scope =
     ViewFunction.TypingLTS.Moves.Renaming.weak_r
       (ViewFunction.ExtraMemory.provided_context scope.memory)
       scope.view_namectxO
 
-  (* The provided levels a Player move reads: its subject when provided, the
-     fragment leaving the subject as its only free name. *)
+  (* The provided names read by a Player move are its subject when it is
+     provided, since the subject is its only free name *)
   let provided_levels_read scope player_move =
     match
       ViewFunction.TypingLTS.Moves.Renaming.lookup_inv
@@ -103,9 +103,8 @@ end = struct
     | Some provided_level -> [ provided_level ]
     | None -> []
 
-  (* The value of a Player move's free name: an in-view one through the
-     environment, a provided one through the branch's read at its provided
-     level. *)
+  (* The value of a free name of a Player move is given by the scope when the
+     name is in the view, and by the read of the branch when it is provided *)
   let value_of_opponent_name scope value_of_provided_level o_level =
     match Util.Pmap.lookup o_level scope.opponent_name_values with
     | Some value -> value
@@ -123,8 +122,8 @@ end = struct
               Namectx.Names.pp_name o_level
       end
 
-  (* The scope inside a branch, where both view-local contexts grow and the
-     pattern's non-continuation names take the values of their binders. *)
+  (* The scope inside the branch of an Opponent move answered by a Player
+     move *)
   let extend_scope_through_op_move scope pattern player_move value_of_bound_name
       pending_continuation =
     let pattern_namectx = Moves.get_namectx pattern in
@@ -152,7 +151,8 @@ end = struct
       initial_namectxP= scope.initial_namectxP;
     }
 
-  (* The view-local level a question pattern's fresh continuation gets. *)
+  (* The de Bruijn level in the view of the continuation introduced by an
+     Opponent question *)
   let question_pattern_continuation scope pattern =
     let pattern_namectx = Moves.get_namectx pattern in
     match
@@ -167,11 +167,11 @@ end = struct
           "Definability: a question introduces exactly one continuation. \
            Please report."
 
-  (* [fresh_names_weakening] reads the names the Player move introduces in the
-     Player context of the view before it. *)
+  (* fresh_names_weakening is the weakening of the names introduced by the
+     Player move into the Player name context of the view *)
   let rec synthesize_player_move_term strategy scope fresh_names_weakening
       value_of_provided_level player_move =
-    (* Extracted first: this is where non-fragment Player moves fail. *)
+    (* Fails when the Player move is outside of the fragment *)
     let oplang_abstract_val =
       InteractiveOps.abstract_val_of_a_nf (fst player_move) in
     let value_of_free_name =
@@ -207,8 +207,6 @@ end = struct
              Please report."
     end
 
-  (* Free names come from the environment or the branch's reads, each fresh
-     name from a recursively synthesized function at its assigned level. *)
   and synthesize_player_move_value strategy scope fresh_names_weakening
       value_of_free_name oplang_abstract_val =
     InteractiveOps.value_of_abstract_val value_of_free_name
@@ -217,12 +215,9 @@ end = struct
           (Renaming.lookup fresh_names_weakening delta_name))
       oplang_abstract_val
 
-  (* One branch per P-view, its body wrapped in the memory's reads and
-     advance, disagreeing P-views at a pattern each carrying their reified
-     guard. *)
-  (* Agreement compares the stored Player move whole and the occurrences'
-     provided levels, so the reified advances of the occurrences merged into
-     one branch agree too. *)
+  (* compile_guarded_branches returns the branches of an Opponent pattern, one
+     per guard with its reified guard, or a single unguarded one when all the
+     guards lead to the same Player move *)
   and compile_guarded_branches strategy scope pending_continuation_at
       (pattern, guarded_player_moves) =
     let branch_body guard player_move value_of_bound_name =
@@ -241,7 +236,7 @@ end = struct
                fresh_names_weakening value_of_provided_level player_move)) in
     let oplang_abstract_val =
       InteractiveOps.abstract_val_of_a_nf (fst pattern) in
-    (* A bound name is named after its view-local level. *)
+    (* A bound name is named after its de Bruijn level in the view *)
     let opponent_renaming =
       Renaming.weak_r (Moves.get_namectx pattern) scope.view_namectxO in
     let identifier_of_bound_name delta_name =
@@ -291,8 +286,8 @@ end = struct
          (Util.Pmap.map_list compile_group
             (ViewFunction.guarded_branches_at strategy scope.view subject_level)))
 
-  (* The returns at a call's fresh continuation; the pending continuation is
-     unchanged through them, which is the bracketing discipline. *)
+  (* The branches of the answers to the continuation introduced by a call, which
+     keep the pending continuation *)
   and synthesize_return_branches strategy scope continuation_level =
     let compile_group ((pattern, _) as group) =
       if not (subject_is_continuation pattern) then
@@ -322,8 +317,6 @@ end = struct
       memory;
     }
 
-  (* The initial move's fresh names get empty-view matching functions; the private store is
-     allocated around the whole term. *)
   let synthesize_client_program strategy memory initial_move position
       opponent_name_values toplevel_continuation =
     if ViewFunction.TypingLTS.get_namectxP position <> Namectx.empty then
@@ -337,9 +330,6 @@ end = struct
            (Moves.get_namectx localized_initial_move)
            [])
         memory in
-    (* The initial move is emitted at the initial memory, before any Opponent move:
-       it can use no provided name. *)
-    (* Its names are the initial Player context, hence their own levels. *)
     InteractiveOps.allocate_store
       (Reification.reify_store_declarations memory)
       (synthesize_player_move_term strategy scope
@@ -362,7 +352,7 @@ end = struct
       (fun name -> (name, synthesize_matching_function strategy scope name))
       (Namectx.get_names scope.view_namectxP)
 
-  (* Every question answered. *)
+  (* is_complete actions holds when every question of actions is answered *)
   let is_complete actions =
     List.fold_left
       (fun pending (_, move) ->

@@ -41,6 +41,10 @@ module type RUNNABLE = sig
   type 'a r
 
   val run : 'a m -> 'a result r
+
+  (** [to_list] gives the results encapsulated in an ['a r], in order. *)
+  val to_list : 'a r -> 'a list
+
   val stop : unit -> 'a m
 end
 
@@ -71,6 +75,7 @@ module Result = struct
     List.concat bs
 
   let run x = x
+  let to_list results = results
 
   let stop () =
     [ PropStop ]
@@ -101,6 +106,8 @@ module SingleResult = struct
 
   let run a : 'a r =
     a
+
+  let to_list result = [ result ]
 
   let stop () =
     PropStop

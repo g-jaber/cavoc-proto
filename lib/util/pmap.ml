@@ -68,7 +68,6 @@ let filter_dom f = List.filter (fun (a, _) -> f a)
 
 let iter = List.iter
 
-(* The same bindings, in any order. *)
 let equal pmap1 pmap2 =
   List.length pmap1 = List.length pmap2
   && List.for_all (fun binding -> List.mem binding pmap2) pmap1

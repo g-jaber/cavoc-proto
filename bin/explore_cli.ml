@@ -134,8 +134,6 @@ end)
    Lts.Strategy.LTS with type conf = a,
    and the fact that this type Lts.Strategy.LTS.conf is not abstract *)
 
-(** let trace = Graph.UserMonad.get_trace result in let graph_string =
-    Graph.string_of_graph graph in print_string graph_string*)
 let run_interaction (type a)
     (module IBuild : Lts.Interactive_build.IBUILD with type conf = a)
     (init_conf : a) =
