@@ -1,0 +1,6 @@
+(library
+ (name explore_engine)
+ (wrapped false)
+ (preprocess
+  (pps ppx_deriving_yojson))
+ (libraries refml definability lang lts ogs pogs util yojson))
